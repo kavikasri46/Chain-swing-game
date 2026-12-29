@@ -168,30 +168,36 @@ function getLevelConfig(levelNum) {
             name: 'Master Gauntlet',
             singleScreen: false,
             grappleRange: 245,
-            timeLimit: 32.0,
-            width: Math.max(WIDTH * 2.3, 2550),
+            timeLimit: 35.0,
+            finishPlatWidth: 95, // Narrow, challenging finish platform
+            finishPlatY: HEIGHT - GROUND_HEIGHT - 95, // Elevated finish platform
+            width: Math.max(WIDTH * 2.6, 2800),
             anchors: [
-                { x: 340, y: HEIGHT * 0.22, radius: 10 },
-                { x: 610, y: HEIGHT * 0.18, radius: 10 },
-                { x: 890, y: HEIGHT * 0.26, radius: 10 },
-                { x: 1170, y: HEIGHT * 0.18, radius: 10 },
-                { x: 1450, y: HEIGHT * 0.26, radius: 10 },
-                { x: 1730, y: HEIGHT * 0.18, radius: 10 },
-                { x: 2010, y: HEIGHT * 0.22, radius: 10 }
+                { x: 340, y: HEIGHT * 0.22, baseX: 340, baseY: HEIGHT * 0.22, radius: 10, moveAmpY: 40, moveSpeed: 2.5, movePhase: 0 },
+                { x: 650, y: HEIGHT * 0.16, baseX: 650, baseY: HEIGHT * 0.16, radius: 10, moveAmpX: 55, moveSpeed: 2.3, movePhase: 1.0 },
+                { x: 980, y: HEIGHT * 0.26, radius: 10 },
+                { x: 1320, y: HEIGHT * 0.18, baseX: 1320, baseY: HEIGHT * 0.18, radius: 10, moveAmpY: 45, moveSpeed: 2.7, movePhase: 2.0 },
+                { x: 1660, y: HEIGHT * 0.26, baseX: 1660, baseY: HEIGHT * 0.26, radius: 10, moveAmpX: 60, moveSpeed: 2.5, movePhase: 0.6 },
+                { x: 2010, y: HEIGHT * 0.18, radius: 10 },
+                { x: 2340, y: HEIGHT * 0.22, baseX: 2340, baseY: HEIGHT * 0.22, radius: 10, moveAmpY: 35, moveSpeed: 2.8, movePhase: 1.4 }
+            ],
+            movingPlatforms: [
+                { x: 1120, y: HEIGHT * 0.66, baseX: 1120, baseY: HEIGHT * 0.66, width: 85, height: 18, ampX: 70, speed: 2.4, phase: 0 },
+                { x: 1820, y: HEIGHT * 0.62, baseX: 1820, baseY: HEIGHT * 0.62, width: 85, height: 18, ampY: 60, speed: 2.6, phase: 1.5 }
             ],
             blockers: [
-                { x: 470, y: HEIGHT * 0.34, baseY: HEIGHT * 0.34, width: 36, height: 135, speed: 4.0, amp: 110, phase: 0 },
-                { x: 750, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 36, height: 140, speed: 4.2, amp: 115, phase: 1.4 },
-                { x: 1030, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 36, height: 135, speed: 4.1, amp: 110, phase: 2.8 },
-                { x: 1310, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 36, height: 140, speed: 4.4, amp: 115, phase: 0.9 },
-                { x: 1590, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 36, height: 135, speed: 4.3, amp: 110, phase: 2.1 },
-                { x: 1870, y: HEIGHT * 0.34, baseY: HEIGHT * 0.34, width: 36, height: 140, speed: 4.5, amp: 115, phase: 3.3 }
+                { x: 480, y: HEIGHT * 0.34, baseY: HEIGHT * 0.34, width: 34, height: 140, speed: 4.3, amp: 115, phase: 0 },
+                { x: 800, y: HEIGHT * 0.36, baseX: 800, baseY: HEIGHT * 0.36, width: 100, height: 24, speed: 4.1, ampX: 90, amp: 0, phase: 1.2 },
+                { x: 1160, y: HEIGHT * 0.30, baseY: HEIGHT * 0.30, width: 34, height: 140, speed: 4.5, amp: 115, phase: 2.4 },
+                { x: 1490, y: HEIGHT * 0.38, baseX: 1490, baseY: HEIGHT * 0.38, width: 100, height: 24, speed: 4.3, ampX: 95, amp: 0, phase: 0.7 },
+                { x: 1850, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 34, height: 145, speed: 4.7, amp: 120, phase: 1.9 },
+                { x: 2170, y: HEIGHT * 0.36, baseX: 2170, baseY: HEIGHT * 0.36, width: 100, height: 24, speed: 4.5, ampX: 90, amp: 0, phase: 3.1 }
             ],
             coins: [
-                { x: 485, y: HEIGHT * 0.18, radius: 10, collected: false },
-                { x: 1045, y: HEIGHT * 0.50, radius: 10, collected: false },
-                { x: 1605, y: HEIGHT * 0.18, radius: 10, collected: false },
-                { x: 1885, y: HEIGHT * 0.48, radius: 10, collected: false }
+                { x: 495, y: HEIGHT * 0.18, radius: 10, collected: false },
+                { x: 1150, y: HEIGHT * 0.52, radius: 10, collected: false },
+                { x: 1865, y: HEIGHT * 0.48, radius: 10, collected: false },
+                { x: 2340, y: HEIGHT * 0.42, radius: 10, collected: false }
             ]
         }
     };
@@ -281,9 +287,10 @@ function initGame(level = currentLevel) {
     };
 
     const finishWidth = cfg.finishPlatWidth || platWidth;
+    const finishY = cfg.finishPlatY !== undefined ? cfg.finishPlatY : (HEIGHT - GROUND_HEIGHT - 28);
     finishPlatform = {
         x: cfg.width - finishWidth - 40,
-        y: HEIGHT - GROUND_HEIGHT - 28,
+        y: finishY,
         width: finishWidth,
         height: 28
     };
