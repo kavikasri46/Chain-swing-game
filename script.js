@@ -26,12 +26,19 @@ function resizeCanvas() {
     canvas.height = HEIGHT;
     GROUND_HEIGHT = Math.max(60, Math.min(90, HEIGHT * 0.11));
 
-    // Keep platforms aligned to ground
+    // Keep platforms and swing points aligned to single-screen layout
     if (startPlatform) {
         startPlatform.y = HEIGHT - GROUND_HEIGHT - startPlatform.height;
     }
     if (finishPlatform) {
+        finishPlatform.x = WIDTH - finishPlatform.width - 40;
         finishPlatform.y = HEIGHT - GROUND_HEIGHT - finishPlatform.height;
+    }
+    if (anchors.length === 2) {
+        anchors[0].x = WIDTH * 0.38;
+        anchors[0].y = HEIGHT * 0.28;
+        anchors[1].x = WIDTH * 0.62;
+        anchors[1].y = HEIGHT * 0.28;
     }
 }
 
@@ -109,17 +116,18 @@ function initClouds() {
 function initGame() {
     resizeCanvas();
 
+    const platWidth = Math.min(200, WIDTH * 0.18);
     startPlatform = {
         x: 40,
         y: HEIGHT - GROUND_HEIGHT - 28,
-        width: 220,
+        width: platWidth,
         height: 28
     };
 
     finishPlatform = {
-        x: LEVEL_LENGTH,
+        x: WIDTH - platWidth - 40,
         y: HEIGHT - GROUND_HEIGHT - 28,
-        width: 240,
+        width: platWidth,
         height: 28
     };
 
@@ -129,32 +137,24 @@ function initGame() {
     player.vy = 0;
     player.attachedAnchor = null;
     player.chainLength = 0;
+    player.state = 'idle';
     player.trail = [];
 
     camera.x = 0;
     camera.y = 0;
 
-    anchors = [];
-    coins = [];
+    // Two linked swing points across the large gap
+    anchors = [
+        { x: WIDTH * 0.38, y: HEIGHT * 0.28, radius: 12 },
+        { x: WIDTH * 0.62, y: HEIGHT * 0.28, radius: 12 }
+    ];
+
+    coins = [
+        { x: WIDTH * 0.50, y: HEIGHT * 0.50, radius: 10, collected: false }
+    ];
     particles = [];
     score = 0;
     scoreEl.textContent = '0';
-
-    // Generate anchors & coins between start and finish platforms
-    let x = 340;
-    while (x < LEVEL_LENGTH - 120) {
-        const y = 90 + Math.random() * Math.max(120, HEIGHT * 0.25);
-        anchors.push({ x, y, radius: 11 });
-
-        coins.push({
-            x: x + (Math.random() * 60 - 30),
-            y: y + 140 + Math.random() * 80,
-            radius: 10,
-            collected: false
-        });
-
-        x += 230 + Math.random() * 90;
-    }
 
     initClouds();
 }
@@ -332,13 +332,24 @@ function update(dt) {
         return;
     }
 
-    // Ground Collision
+    // Ground Collision (only under start and finish platforms, leaving a gap in the middle)
     const groundY = HEIGHT - GROUND_HEIGHT;
-    if (player.y + player.radius >= groundY) {
+    const overStartGround = player.x < startPlatform.x + startPlatform.width + 40;
+    const overFinishGround = player.x > finishPlatform.x - 40;
+    if ((overStartGround || overFinishGround) && player.y + player.radius >= groundY) {
         player.y = groundY - player.radius;
         player.vy = 0;
         player.vx *= 0.88;
     }
+
+    // Fall into the gap
+    if (player.y - player.radius > HEIGHT + 40) {
+        triggerEndScreen('FELL INTO THE GAP');
+        return;
+    }
+
+    // Single-screen level: keep camera fixed at 0
+    camera.x = 0;
 
     // Trail
     player.trail.push({ x: player.x, y: player.y });
@@ -363,9 +374,8 @@ function update(dt) {
         player.state = 'idle';
     }
 
-    // Smooth Camera Follow
-    const targetCamX = Math.max(0, Math.min(player.x - WIDTH * 0.3, LEVEL_LENGTH + 320 - WIDTH));
-    camera.x += (targetCamX - camera.x) * 7 * dt;
+    // Smooth Camera Follow (disabled for single-screen training level)
+    camera.x = 0;
 
     // Distance Score
     const distScore = Math.max(0, Math.floor((player.x - 150) / 20));
@@ -460,18 +470,25 @@ function drawHills() {
 
 function drawGround() {
     const groundY = HEIGHT - GROUND_HEIGHT;
+    const leftWidth = startPlatform.x + startPlatform.width + 40;
+    const rightX = finishPlatform.x - 40;
+    const rightWidth = WIDTH - rightX;
 
-    // Dirt layer
+    // Left ground under start platform
     ctx.fillStyle = '#5c4033';
-    ctx.fillRect(0, groundY, WIDTH, GROUND_HEIGHT);
-
-    // Grass top strip
+    ctx.fillRect(0, groundY, leftWidth, GROUND_HEIGHT);
     ctx.fillStyle = '#2ea043';
-    ctx.fillRect(0, groundY, WIDTH, 14);
-
-    // Grass highlight
+    ctx.fillRect(0, groundY, leftWidth, 14);
     ctx.fillStyle = '#3fb950';
-    ctx.fillRect(0, groundY, WIDTH, 4);
+    ctx.fillRect(0, groundY, leftWidth, 4);
+
+    // Right ground under finish platform
+    ctx.fillStyle = '#5c4033';
+    ctx.fillRect(rightX, groundY, rightWidth, GROUND_HEIGHT);
+    ctx.fillStyle = '#2ea043';
+    ctx.fillRect(rightX, groundY, rightWidth, 14);
+    ctx.fillStyle = '#3fb950';
+    ctx.fillRect(rightX, groundY, rightWidth, 4);
 }
 
 function drawPlatform(plat, label, accentColor) {
@@ -630,6 +647,19 @@ function render() {
     drawPlatform(startPlatform, 'START', '#38bdf8');
     drawPlatform(finishPlatform, 'FINISH', '#ffd166');
     drawFinishFlag();
+
+    // Linked bar connecting the two swing points
+    if (anchors.length === 2) {
+        ctx.save();
+        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(anchors[0].x, anchors[0].y);
+        ctx.lineTo(anchors[1].x, anchors[1].y);
+        ctx.stroke();
+        ctx.restore();
+    }
 
     // Anchors
     for (const anchor of anchors) {
