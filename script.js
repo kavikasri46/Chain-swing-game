@@ -17,6 +17,12 @@ const gameOverScreen = document.getElementById('game-over-screen');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
+const endMessageEl = document.getElementById('end-message');
+const introBanner = document.getElementById('level-intro-banner');
+const introLevelNumEl = document.getElementById('intro-level-num');
+const introLevelTitleEl = document.getElementById('intro-level-title');
+const introLevelDescEl = document.getElementById('intro-level-desc');
+let introTimeout = null;
 
 // Responsive Viewport Dimensions
 let WIDTH = window.innerWidth;
@@ -65,6 +71,7 @@ function getLevelConfig(levelNum) {
     const configs = {
         1: {
             name: 'Training Gap',
+            intro: 'Hold Click or Space to swing across the gap using the two linked anchors.',
             singleScreen: true,
             grappleRange: 340,
             timeLimit: 0,
@@ -80,6 +87,7 @@ function getLevelConfig(levelNum) {
         },
         2: {
             name: 'Moving Blockers',
+            intro: 'Time your swings past the moving blockers before the 25s timer runs out.',
             singleScreen: false,
             grappleRange: 275,
             timeLimit: 25.0,
@@ -103,6 +111,7 @@ function getLevelConfig(levelNum) {
         },
         3: {
             name: 'Skyline Sprint',
+            intro: 'Chain moving swing points and land on moving platforms across the chasm.',
             singleScreen: false,
             grappleRange: 270,
             timeLimit: 32.0,
@@ -135,6 +144,7 @@ function getLevelConfig(levelNum) {
         },
         4: {
             name: 'High Wire',
+            intro: 'Navigate fast sweepers and stick the landing on the narrow finish platform.',
             singleScreen: false,
             grappleRange: 250,
             timeLimit: 32.0,
@@ -166,6 +176,7 @@ function getLevelConfig(levelNum) {
         },
         5: {
             name: 'Master Gauntlet',
+            intro: 'The final challenge! Conquer the giant gap and reach the elevated finish.',
             singleScreen: false,
             grappleRange: 245,
             timeLimit: 35.0,
@@ -459,15 +470,29 @@ if (nextLevelBtn) {
     nextLevelBtn.addEventListener('click', () => startGame(currentLevel + 1));
 }
 
+function showLevelIntro(levelNum, cfg) {
+    if (!introBanner) return;
+    clearTimeout(introTimeout);
+    introLevelNumEl.textContent = levelNum;
+    introLevelTitleEl.textContent = cfg.name;
+    introLevelDescEl.textContent = cfg.intro || '';
+    introBanner.classList.remove('hidden');
+    introTimeout = setTimeout(() => {
+        introBanner.classList.add('hidden');
+    }, 2400);
+}
+
 function startGame(level = currentLevel) {
     initGame(level);
     gameState = 'PLAYING';
     startScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
+    showLevelIntro(currentLevel, getLevelConfig(currentLevel));
 }
 
-function triggerEndScreen(titleText, isWin = false) {
+function triggerEndScreen(titleText, isWin = false, message = '') {
     gameState = 'GAMEOVER';
+    if (introBanner) introBanner.classList.add('hidden');
     if (score > bestScore) {
         bestScore = score;
         localStorage.setItem('chainSwingBest', bestScore);
@@ -476,6 +501,9 @@ function triggerEndScreen(titleText, isWin = false) {
     const heading = gameOverScreen.querySelector('h2');
     heading.textContent = titleText;
     heading.style.color = isWin ? '#3fb950' : '#ff6b6b';
+    if (endMessageEl) {
+        endMessageEl.textContent = message;
+    }
     finalScoreEl.textContent = score;
 
     if (nextLevelBtn) {
@@ -738,10 +766,14 @@ function update(dt) {
             completedLevels.push(currentLevel);
             localStorage.setItem('chainSwingCompleted', JSON.stringify(completedLevels));
         }
+        const cfg = getLevelConfig(currentLevel);
         const winTitle = currentLevel === TOTAL_LEVELS
             ? 'ALL 5 LEVELS COMPLETE!'
             : `LEVEL ${currentLevel} COMPLETE!`;
-        triggerEndScreen(winTitle, true);
+        const winMsg = currentLevel === TOTAL_LEVELS
+            ? `Congratulations! You conquered "${cfg.name}" and mastered every level!`
+            : `Great job! You cleared "${cfg.name}". Ready for Level ${currentLevel + 1}?`;
+        triggerEndScreen(winTitle, true, winMsg);
         return;
     }
 
