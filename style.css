@@ -203,6 +203,105 @@ button:active {
     transform: scale(0.96);
 }
 
+.menu-card {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 18px;
+    padding: 28px 34px;
+    max-width: 460px;
+    width: 92%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+}
+
+.menu-badge {
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.14);
+    padding: 4px 12px;
+    border-radius: 999px;
+}
+
+.menu-section {
+    width: 100%;
+}
+
+.section-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #94a3b8;
+    margin-bottom: 8px;
+}
+
+.level-grid {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.level-btn {
+    margin-top: 0;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border-radius: 10px;
+    font-size: 1.05rem;
+    background: rgba(30, 41, 59, 0.9);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    box-shadow: none;
+}
+
+.level-btn.active {
+    border-color: #ffd166;
+    background: rgba(255, 209, 102, 0.2);
+    color: #ffd166;
+}
+
+.level-btn.completed::after {
+    content: '✓';
+    font-size: 0.7rem;
+    margin-left: 2px;
+    color: #4ade80;
+}
+
+.menu-instructions {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 0.92rem;
+    color: #cbd5e1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    text-align: left;
+}
+
+.menu-actions {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+    justify-content: center;
+}
+
+.btn-primary {
+    flex: 1;
+    margin-top: 0;
+}
+
+.btn-secondary {
+    margin-top: 0;
+    background: rgba(51, 65, 85, 0.9);
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
 #touch-controls {
     position: absolute;
     bottom: 20px;

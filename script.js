@@ -17,6 +17,8 @@ const progressTextEl = document.getElementById('progressText');
 const startScreen = document.getElementById('start-screen');
 const gameOverScreen = document.getElementById('game-over-screen');
 const startBtn = document.getElementById('startBtn');
+const soundToggleBtn = document.getElementById('soundToggleBtn');
+const levelBtns = document.querySelectorAll('.level-btn');
 const restartBtn = document.getElementById('restartBtn');
 const hudRestartBtn = document.getElementById('hudRestartBtn');
 const hudPauseBtn = document.getElementById('hudPauseBtn');
@@ -226,6 +228,14 @@ function getLevelConfig(levelNum) {
 // Built-in Web Audio API Sound Effects
 // ==========================================
 let audioCtx = null;
+let soundEnabled = localStorage.getItem('chainSwingSound') !== 'off';
+
+function updateSoundUI() {
+    if (soundToggleBtn) {
+        soundToggleBtn.textContent = soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+    }
+}
+updateSoundUI();
 
 function ensureAudio() {
     if (!audioCtx) {
@@ -238,6 +248,7 @@ function ensureAudio() {
 }
 
 function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.15) {
+    if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
     const now = audioCtx.currentTime;
@@ -538,7 +549,26 @@ bindTouchButton(btnLeft, () => { input.left = true; }, () => { input.left = fals
 bindTouchButton(btnRight, () => { input.right = true; }, () => { input.right = false; });
 bindTouchButton(btnGrapple, handleGrappleStart, handleGrappleEnd);
 
-startBtn.addEventListener('click', () => startGame(1));
+let selectedLevel = 1;
+levelBtns.forEach((btn) => {
+    const lvl = Number(btn.dataset.level);
+    if (completedLevels.includes(lvl)) btn.classList.add('completed');
+    btn.addEventListener('click', () => {
+        selectedLevel = lvl;
+        levelBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    });
+});
+
+if (soundToggleBtn) {
+    soundToggleBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        localStorage.setItem('chainSwingSound', soundEnabled ? 'on' : 'off');
+        updateSoundUI();
+    });
+}
+
+startBtn.addEventListener('click', () => startGame(selectedLevel));
 restartBtn.addEventListener('click', () => startGame(currentLevel));
 if (hudRestartBtn) {
     hudRestartBtn.addEventListener('click', () => startGame(currentLevel));

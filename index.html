@@ -27,10 +27,32 @@
         </div>
 
         <div id="start-screen" class="overlay">
-            <h1>CHAIN SWING</h1>
-            <p>Hold <strong>Click</strong> or <strong>Space</strong> to grapple onto anchors.</p>
-            <p>Release to launch. Use <strong>A / D</strong> or <strong>&larr; / &rarr;</strong> to pump your swing.</p>
-            <button id="startBtn">Play</button>
+            <div class="menu-card">
+                <div class="menu-badge">ARCADE PHYSICS</div>
+                <h1>CHAIN SWING</h1>
+
+                <div class="menu-section">
+                    <div class="section-label">SELECT LEVEL</div>
+                    <div id="level-select" class="level-grid">
+                        <button class="level-btn active" data-level="1">1</button>
+                        <button class="level-btn" data-level="2">2</button>
+                        <button class="level-btn" data-level="3">3</button>
+                        <button class="level-btn" data-level="4">4</button>
+                        <button class="level-btn" data-level="5">5</button>
+                    </div>
+                </div>
+
+                <div class="menu-instructions">
+                    <div><strong>Grapple:</strong> Hold Click / Space / SWING</div>
+                    <div><strong>Pump Swing:</strong> A / D or &larr; / &rarr;</div>
+                    <div><strong>Pause:</strong> P or Esc</div>
+                </div>
+
+                <div class="menu-actions">
+                    <button id="startBtn" class="btn-primary">Play</button>
+                    <button id="soundToggleBtn" class="btn-secondary">Sound: ON</button>
+                </div>
+            </div>
         </div>
 
         <div id="game-over-screen" class="overlay hidden">
