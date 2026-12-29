@@ -104,26 +104,33 @@ function getLevelConfig(levelNum) {
         3: {
             name: 'Skyline Sprint',
             singleScreen: false,
-            grappleRange: 265,
-            timeLimit: 28.0,
-            width: Math.max(WIDTH * 1.9, 2050),
+            grappleRange: 270,
+            timeLimit: 32.0,
+            width: Math.max(WIDTH * 2.2, 2350),
             anchors: [
-                { x: 360, y: HEIGHT * 0.24, radius: 11 },
-                { x: 640, y: HEIGHT * 0.30, radius: 11 },
-                { x: 930, y: HEIGHT * 0.20, radius: 11 },
-                { x: 1230, y: HEIGHT * 0.28, radius: 11 },
-                { x: 1530, y: HEIGHT * 0.22, radius: 11 }
+                { x: 360, y: HEIGHT * 0.24, baseX: 360, baseY: HEIGHT * 0.24, radius: 11, moveAmpX: 45, moveSpeed: 1.8, movePhase: 0 },
+                { x: 690, y: HEIGHT * 0.26, baseX: 690, baseY: HEIGHT * 0.26, radius: 11, moveAmpY: 40, moveSpeed: 2.2, movePhase: 1.0 },
+                { x: 1050, y: HEIGHT * 0.22, baseX: 1050, baseY: HEIGHT * 0.22, radius: 11, moveAmpX: 55, moveSpeed: 2.0, movePhase: 2.1 },
+                { x: 1410, y: HEIGHT * 0.28, baseX: 1410, baseY: HEIGHT * 0.28, radius: 11, moveAmpY: 45, moveSpeed: 2.4, movePhase: 0.5 },
+                { x: 1760, y: HEIGHT * 0.22, baseX: 1760, baseY: HEIGHT * 0.22, radius: 11, moveAmpX: 50, moveSpeed: 2.1, movePhase: 1.7 }
+            ],
+            movingPlatforms: [
+                { x: 830, y: HEIGHT * 0.68, baseX: 830, baseY: HEIGHT * 0.68, width: 140, height: 20, ampX: 70, speed: 1.6, phase: 0 },
+                { x: 1540, y: HEIGHT * 0.64, baseX: 1540, baseY: HEIGHT * 0.64, width: 140, height: 20, ampY: 55, speed: 2.0, phase: 1.2 }
             ],
             blockers: [
-                { x: 490, y: HEIGHT * 0.34, baseY: HEIGHT * 0.34, width: 34, height: 120, speed: 3.0, amp: 95, phase: 0.5 },
-                { x: 780, y: HEIGHT * 0.38, baseY: HEIGHT * 0.38, width: 34, height: 130, speed: 3.4, amp: 100, phase: 2.0 },
-                { x: 1080, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 34, height: 120, speed: 3.2, amp: 95, phase: 1.0 },
-                { x: 1380, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 34, height: 125, speed: 3.6, amp: 105, phase: 2.6 }
+                // Horizontal sweeper
+                { x: 510, y: HEIGHT * 0.42, baseX: 510, baseY: HEIGHT * 0.42, width: 90, height: 26, speed: 2.6, ampX: 75, amp: 0, phase: 0 },
+                // Vertical gate
+                { x: 1230, y: HEIGHT * 0.36, baseX: 1230, baseY: HEIGHT * 0.36, width: 32, height: 130, speed: 3.3, amp: 95, phase: 1.4 },
+                // Horizontal sweeper
+                { x: 1590, y: HEIGHT * 0.34, baseX: 1590, baseY: HEIGHT * 0.34, width: 90, height: 26, speed: 2.9, ampX: 80, amp: 0, phase: 2.5 }
             ],
             coins: [
-                { x: 505, y: HEIGHT * 0.22, radius: 10, collected: false },
-                { x: 945, y: HEIGHT * 0.45, radius: 10, collected: false },
-                { x: 1395, y: HEIGHT * 0.22, radius: 10, collected: false }
+                { x: 525, y: HEIGHT * 0.22, radius: 10, collected: false },
+                { x: 900, y: HEIGHT * 0.56, radius: 10, collected: false },
+                { x: 1245, y: HEIGHT * 0.20, radius: 10, collected: false },
+                { x: 1610, y: HEIGHT * 0.48, radius: 10, collected: false }
             ]
         },
         4: {
@@ -234,6 +241,7 @@ let finishPlatform = { x: LEVEL_LENGTH, y: 0, width: 240, height: 28 };
 let anchors = [];
 let coins = [];
 let blockers = [];
+let movingPlatforms = [];
 let particles = [];
 let clouds = [];
 
@@ -301,6 +309,7 @@ function initGame(level = currentLevel) {
 
     anchors = cfg.anchors.map(a => ({ ...a }));
     blockers = cfg.blockers.map(b => ({ ...b }));
+    movingPlatforms = (cfg.movingPlatforms || []).map(p => ({ ...p }));
     coins = cfg.coins.map(c => ({ ...c }));
 
     if (currentLevel === 1) {
@@ -330,9 +339,38 @@ function handleGrappleStart() {
         timerEl.textContent = timeLeft.toFixed(1);
     }
 
+    // Update Moving Swing Points
+    for (const a of anchors) {
+        if (a.moveAmpX) {
+            a.x = a.baseX + Math.sin(player.animTime * a.moveSpeed + a.movePhase) * a.moveAmpX;
+        }
+        if (a.moveAmpY) {
+            a.y = a.baseY + Math.sin(player.animTime * a.moveSpeed + a.movePhase) * a.moveAmpY;
+        }
+    }
+
+    // Update Moving Platforms
+    let onMovingPlat = false;
+    for (const mp of movingPlatforms) {
+        if (mp.ampX) {
+            mp.x = mp.baseX + Math.sin(player.animTime * mp.speed + mp.phase) * mp.ampX;
+        }
+        if (mp.ampY) {
+            mp.y = mp.baseY + Math.sin(player.animTime * mp.speed + mp.phase) * mp.ampY;
+        }
+        if (resolveSolidRect(mp)) {
+            onMovingPlat = true;
+        }
+    }
+
     // Update Moving Blockers
     for (const b of blockers) {
-        b.y = b.baseY + Math.sin(player.animTime * b.speed + b.phase) * b.amp;
+        if (b.ampX) {
+            b.x = b.baseX + Math.sin(player.animTime * b.speed + b.phase) * b.ampX;
+        }
+        if (b.amp) {
+            b.y = b.baseY + Math.sin(player.animTime * b.speed + b.phase) * b.amp;
+        }
         resolveSolidRect(b);
     }
     input.grapple = true;
@@ -570,9 +608,38 @@ function update(dt) {
         timerEl.textContent = timeLeft.toFixed(1);
     }
 
+    // Update Moving Swing Points
+    for (const a of anchors) {
+        if (a.moveAmpX) {
+            a.x = a.baseX + Math.sin(player.animTime * a.moveSpeed + a.movePhase) * a.moveAmpX;
+        }
+        if (a.moveAmpY) {
+            a.y = a.baseY + Math.sin(player.animTime * a.moveSpeed + a.movePhase) * a.moveAmpY;
+        }
+    }
+
+    // Update Moving Platforms
+    let onMovingPlat = false;
+    for (const mp of movingPlatforms) {
+        if (mp.ampX) {
+            mp.x = mp.baseX + Math.sin(player.animTime * mp.speed + mp.phase) * mp.ampX;
+        }
+        if (mp.ampY) {
+            mp.y = mp.baseY + Math.sin(player.animTime * mp.speed + mp.phase) * mp.ampY;
+        }
+        if (resolveSolidRect(mp)) {
+            onMovingPlat = true;
+        }
+    }
+
     // Update Moving Blockers
     for (const b of blockers) {
-        b.y = b.baseY + Math.sin(player.animTime * b.speed + b.phase) * b.amp;
+        if (b.ampX) {
+            b.x = b.baseX + Math.sin(player.animTime * b.speed + b.phase) * b.ampX;
+        }
+        if (b.amp) {
+            b.y = b.baseY + Math.sin(player.animTime * b.speed + b.phase) * b.amp;
+        }
         resolveSolidRect(b);
     }
 
@@ -685,7 +752,7 @@ function update(dt) {
         player.facing = player.vx >= 0 ? 1 : -1;
     }
 
-    const onSurface = onStartPlat || onFinishPlat || onLeftGround || onRightGround;
+    const onSurface = onStartPlat || onFinishPlat || onLeftGround || onRightGround || onMovingPlat;
 
     if (player.attachedAnchor) {
         player.state = 'swinging';
@@ -997,6 +1064,11 @@ function render() {
         }
         ctx.stroke();
         ctx.restore();
+    }
+
+    // Moving Platforms
+    for (const mp of movingPlatforms) {
+        drawPlatform(mp, '', '#a855f7');
     }
 
     // Moving Blockers
