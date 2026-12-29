@@ -56,8 +56,138 @@ const GRAPPLE_RANGE = 340;
 const CHAIN_LINKS = 12;
 const LEVEL_LENGTH = 2600;
 
-// Game State
+// Level Management System (5 Playable Levels)
+const TOTAL_LEVELS = 5;
 let currentLevel = 1;
+let completedLevels = JSON.parse(localStorage.getItem('chainSwingCompleted') || '[]');
+
+function getLevelConfig(levelNum) {
+    const configs = {
+        1: {
+            name: 'Training Gap',
+            singleScreen: true,
+            grappleRange: 340,
+            timeLimit: 0,
+            width: WIDTH,
+            anchors: [
+                { x: WIDTH * 0.38, y: HEIGHT * 0.28, radius: 12 },
+                { x: WIDTH * 0.62, y: HEIGHT * 0.28, radius: 12 }
+            ],
+            blockers: [],
+            coins: [
+                { x: WIDTH * 0.50, y: HEIGHT * 0.50, radius: 10, collected: false }
+            ]
+        },
+        2: {
+            name: 'Moving Blockers',
+            singleScreen: false,
+            grappleRange: 275,
+            timeLimit: 25.0,
+            width: Math.max(WIDTH * 1.65, 1750),
+            anchors: [
+                { x: 380, y: HEIGHT * 0.26, radius: 11 },
+                { x: 660, y: HEIGHT * 0.22, radius: 11 },
+                { x: 960, y: HEIGHT * 0.28, radius: 11 },
+                { x: 1260, y: HEIGHT * 0.22, radius: 11 }
+            ],
+            blockers: [
+                { x: 510, y: HEIGHT * 0.38, baseY: HEIGHT * 0.38, width: 32, height: 110, speed: 2.4, amp: 85, phase: 0 },
+                { x: 810, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 32, height: 120, speed: 2.9, amp: 95, phase: Math.PI },
+                { x: 1110, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 32, height: 110, speed: 3.2, amp: 90, phase: 1.2 }
+            ],
+            coins: [
+                { x: 525, y: HEIGHT * 0.25, radius: 10, collected: false },
+                { x: 825, y: HEIGHT * 0.52, radius: 10, collected: false },
+                { x: 1125, y: HEIGHT * 0.26, radius: 10, collected: false }
+            ]
+        },
+        3: {
+            name: 'Skyline Sprint',
+            singleScreen: false,
+            grappleRange: 265,
+            timeLimit: 28.0,
+            width: Math.max(WIDTH * 1.9, 2050),
+            anchors: [
+                { x: 360, y: HEIGHT * 0.24, radius: 11 },
+                { x: 640, y: HEIGHT * 0.30, radius: 11 },
+                { x: 930, y: HEIGHT * 0.20, radius: 11 },
+                { x: 1230, y: HEIGHT * 0.28, radius: 11 },
+                { x: 1530, y: HEIGHT * 0.22, radius: 11 }
+            ],
+            blockers: [
+                { x: 490, y: HEIGHT * 0.34, baseY: HEIGHT * 0.34, width: 34, height: 120, speed: 3.0, amp: 95, phase: 0.5 },
+                { x: 780, y: HEIGHT * 0.38, baseY: HEIGHT * 0.38, width: 34, height: 130, speed: 3.4, amp: 100, phase: 2.0 },
+                { x: 1080, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 34, height: 120, speed: 3.2, amp: 95, phase: 1.0 },
+                { x: 1380, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 34, height: 125, speed: 3.6, amp: 105, phase: 2.6 }
+            ],
+            coins: [
+                { x: 505, y: HEIGHT * 0.22, radius: 10, collected: false },
+                { x: 945, y: HEIGHT * 0.45, radius: 10, collected: false },
+                { x: 1395, y: HEIGHT * 0.22, radius: 10, collected: false }
+            ]
+        },
+        4: {
+            name: 'High Wire',
+            singleScreen: false,
+            grappleRange: 255,
+            timeLimit: 30.0,
+            width: Math.max(WIDTH * 2.1, 2300),
+            anchors: [
+                { x: 350, y: HEIGHT * 0.20, radius: 10 },
+                { x: 630, y: HEIGHT * 0.26, radius: 10 },
+                { x: 910, y: HEIGHT * 0.18, radius: 10 },
+                { x: 1200, y: HEIGHT * 0.28, radius: 10 },
+                { x: 1490, y: HEIGHT * 0.20, radius: 10 },
+                { x: 1780, y: HEIGHT * 0.24, radius: 10 }
+            ],
+            blockers: [
+                { x: 480, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 34, height: 130, speed: 3.5, amp: 105, phase: 0 },
+                { x: 760, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 34, height: 135, speed: 3.8, amp: 110, phase: 1.5 },
+                { x: 1050, y: HEIGHT * 0.30, baseY: HEIGHT * 0.30, width: 34, height: 130, speed: 3.6, amp: 105, phase: 3.0 },
+                { x: 1340, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 34, height: 135, speed: 4.0, amp: 110, phase: 0.8 },
+                { x: 1630, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 34, height: 130, speed: 3.9, amp: 105, phase: 2.2 }
+            ],
+            coins: [
+                { x: 495, y: HEIGHT * 0.18, radius: 10, collected: false },
+                { x: 1065, y: HEIGHT * 0.48, radius: 10, collected: false },
+                { x: 1645, y: HEIGHT * 0.20, radius: 10, collected: false }
+            ]
+        },
+        5: {
+            name: 'Master Gauntlet',
+            singleScreen: false,
+            grappleRange: 245,
+            timeLimit: 32.0,
+            width: Math.max(WIDTH * 2.3, 2550),
+            anchors: [
+                { x: 340, y: HEIGHT * 0.22, radius: 10 },
+                { x: 610, y: HEIGHT * 0.18, radius: 10 },
+                { x: 890, y: HEIGHT * 0.26, radius: 10 },
+                { x: 1170, y: HEIGHT * 0.18, radius: 10 },
+                { x: 1450, y: HEIGHT * 0.26, radius: 10 },
+                { x: 1730, y: HEIGHT * 0.18, radius: 10 },
+                { x: 2010, y: HEIGHT * 0.22, radius: 10 }
+            ],
+            blockers: [
+                { x: 470, y: HEIGHT * 0.34, baseY: HEIGHT * 0.34, width: 36, height: 135, speed: 4.0, amp: 110, phase: 0 },
+                { x: 750, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 36, height: 140, speed: 4.2, amp: 115, phase: 1.4 },
+                { x: 1030, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 36, height: 135, speed: 4.1, amp: 110, phase: 2.8 },
+                { x: 1310, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 36, height: 140, speed: 4.4, amp: 115, phase: 0.9 },
+                { x: 1590, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 36, height: 135, speed: 4.3, amp: 110, phase: 2.1 },
+                { x: 1870, y: HEIGHT * 0.34, baseY: HEIGHT * 0.34, width: 36, height: 140, speed: 4.5, amp: 115, phase: 3.3 }
+            ],
+            coins: [
+                { x: 485, y: HEIGHT * 0.18, radius: 10, collected: false },
+                { x: 1045, y: HEIGHT * 0.50, radius: 10, collected: false },
+                { x: 1605, y: HEIGHT * 0.18, radius: 10, collected: false },
+                { x: 1885, y: HEIGHT * 0.48, radius: 10, collected: false }
+            ]
+        }
+    };
+    return configs[levelNum] || configs[1];
+}
+
+// Game State
 let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
 let lastTime = 0;
 let score = 0;
@@ -124,13 +254,22 @@ function initClouds() {
 }
 
 function initGame(level = currentLevel) {
-    currentLevel = level;
+    currentLevel = Math.max(1, Math.min(TOTAL_LEVELS, level));
     levelNumEl.textContent = currentLevel;
     resizeCanvas();
 
+    const cfg = getLevelConfig(currentLevel);
     const platWidth = Math.min(200, WIDTH * 0.18);
+
     startPlatform = {
         x: 40,
+        y: HEIGHT - GROUND_HEIGHT - 28,
+        width: platWidth,
+        height: 28
+    };
+
+    finishPlatform = {
+        x: cfg.width - platWidth - 40,
         y: HEIGHT - GROUND_HEIGHT - 28,
         width: platWidth,
         height: 28
@@ -150,64 +289,22 @@ function initGame(level = currentLevel) {
     camera.x = 0;
     camera.y = 0;
     particles = [];
-    blockers = [];
 
-    if (currentLevel === 1) {
-        activeGrappleRange = GRAPPLE_RANGE;
-        timerHudEl.style.display = 'none';
-        timeLeft = 0;
-
-        finishPlatform = {
-            x: WIDTH - platWidth - 40,
-            y: HEIGHT - GROUND_HEIGHT - 28,
-            width: platWidth,
-            height: 28
-        };
-
-        // Two linked swing points across the large gap
-        anchors = [
-            { x: WIDTH * 0.38, y: HEIGHT * 0.28, radius: 12 },
-            { x: WIDTH * 0.62, y: HEIGHT * 0.28, radius: 12 }
-        ];
-
-        coins = [
-            { x: WIDTH * 0.50, y: HEIGHT * 0.50, radius: 10, collected: false }
-        ];
-        score = 0;
-    } else {
-        // Level 2: Tighter swing range, multiple linked ropes, moving blockers, and timer
-        activeGrappleRange = 275;
-        timeLeft = 25.0;
+    activeGrappleRange = cfg.grappleRange;
+    timeLeft = cfg.timeLimit;
+    if (timeLeft > 0) {
         timerHudEl.style.display = 'block';
         timerEl.textContent = timeLeft.toFixed(1);
+    } else {
+        timerHudEl.style.display = 'none';
+    }
 
-        const level2Width = Math.max(WIDTH * 1.65, 1750);
-        finishPlatform = {
-            x: level2Width - platWidth - 40,
-            y: HEIGHT - GROUND_HEIGHT - 28,
-            width: platWidth,
-            height: 28
-        };
+    anchors = cfg.anchors.map(a => ({ ...a }));
+    blockers = cfg.blockers.map(b => ({ ...b }));
+    coins = cfg.coins.map(c => ({ ...c }));
 
-        anchors = [
-            { x: 380, y: HEIGHT * 0.26, radius: 11 },
-            { x: 660, y: HEIGHT * 0.22, radius: 11 },
-            { x: 960, y: HEIGHT * 0.28, radius: 11 },
-            { x: 1260, y: HEIGHT * 0.22, radius: 11 }
-        ];
-
-        // Moving blockers between swing points
-        blockers = [
-            { x: 510, y: HEIGHT * 0.38, baseY: HEIGHT * 0.38, width: 32, height: 110, speed: 2.4, amp: 85, phase: 0 },
-            { x: 810, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 32, height: 120, speed: 2.9, amp: 95, phase: Math.PI },
-            { x: 1110, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 32, height: 110, speed: 3.2, amp: 90, phase: 1.2 }
-        ];
-
-        coins = [
-            { x: 525, y: HEIGHT * 0.25, radius: 10, collected: false },
-            { x: 825, y: HEIGHT * 0.52, radius: 10, collected: false },
-            { x: 1125, y: HEIGHT * 0.26, radius: 10, collected: false }
-        ];
+    if (currentLevel === 1) {
+        score = 0;
     }
 
     scoreEl.textContent = score;
@@ -221,8 +318,8 @@ function initGame(level = currentLevel) {
 function handleGrappleStart() {
     if (gameState !== 'PLAYING') return;
 
-    // Level 2 Countdown Timer
-    if (currentLevel === 2) {
+    // Countdown Timer (Levels 2-5)
+    if (timeLeft > 0) {
         timeLeft -= dt;
         if (timeLeft <= 0) {
             timeLeft = 0;
@@ -309,7 +406,7 @@ bindTouchButton(btnGrapple, handleGrappleStart, handleGrappleEnd);
 startBtn.addEventListener('click', () => startGame(1));
 restartBtn.addEventListener('click', () => startGame(currentLevel));
 if (nextLevelBtn) {
-    nextLevelBtn.addEventListener('click', () => startGame(2));
+    nextLevelBtn.addEventListener('click', () => startGame(currentLevel + 1));
 }
 
 function startGame(level = currentLevel) {
@@ -332,7 +429,7 @@ function triggerEndScreen(titleText, isWin = false) {
     finalScoreEl.textContent = score;
 
     if (nextLevelBtn) {
-        if (isWin && currentLevel === 1) {
+        if (isWin && currentLevel < TOTAL_LEVELS) {
             nextLevelBtn.classList.remove('hidden');
         } else {
             nextLevelBtn.classList.add('hidden');
@@ -461,8 +558,8 @@ function update(dt) {
 
     if (gameState !== 'PLAYING') return;
 
-    // Level 2 Countdown Timer
-    if (currentLevel === 2) {
+    // Countdown Timer (Levels 2-5)
+    if (timeLeft > 0) {
         timeLeft -= dt;
         if (timeLeft <= 0) {
             timeLeft = 0;
@@ -558,7 +655,14 @@ function update(dt) {
     if (onFinishPlat) {
         score += 200;
         scoreEl.textContent = score;
-        triggerEndScreen(currentLevel === 1 ? 'LEVEL 1 COMPLETE!' : 'LEVEL 2 COMPLETE!', true);
+        if (!completedLevels.includes(currentLevel)) {
+            completedLevels.push(currentLevel);
+            localStorage.setItem('chainSwingCompleted', JSON.stringify(completedLevels));
+        }
+        const winTitle = currentLevel === TOTAL_LEVELS
+            ? 'ALL 5 LEVELS COMPLETE!'
+            : `LEVEL ${currentLevel} COMPLETE!`;
+        triggerEndScreen(winTitle, true);
         return;
     }
 
