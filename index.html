@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Chain Swing Game</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="hud">
+            <div class="hud-item">Score: <span id="score">0</span></div>
+            <div class="hud-item">Best: <span id="bestScore">0</span></div>
+        </div>
+
+        <div id="start-screen" class="overlay">
+            <h1>CHAIN SWING</h1>
+            <p>Hold <strong>Click</strong> or <strong>Space</strong> to grapple onto anchors.</p>
+            <p>Release to launch. Use <strong>A / D</strong> or <strong>&larr; / &rarr;</strong> to pump your swing.</p>
+            <button id="startBtn">Play</button>
+        </div>
+
+        <div id="game-over-screen" class="overlay hidden">
+            <h2>GAME OVER</h2>
+            <p>Final Score: <span id="finalScore">0</span></p>
+            <button id="restartBtn">Play Again</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
