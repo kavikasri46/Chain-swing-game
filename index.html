@@ -11,6 +11,8 @@
         <canvas id="gameCanvas"></canvas>
 
         <div id="hud">
+            <div class="hud-item">Level: <span id="levelNum">1</span></div>
+            <div class="hud-item" id="timer-hud" style="display: none;">Time: <span id="timer">25.0</span>s</div>
             <div class="hud-item">Score: <span id="score">0</span></div>
             <div class="hud-item">Best: <span id="bestScore">0</span></div>
         </div>
@@ -25,7 +27,10 @@
         <div id="game-over-screen" class="overlay hidden">
             <h2>GAME OVER</h2>
             <p>Final Score: <span id="finalScore">0</span></p>
-            <button id="restartBtn">Play Again</button>
+            <div style="display: flex; gap: 12px;">
+                <button id="nextLevelBtn" class="hidden">Next Level</button>
+                <button id="restartBtn">Play Again</button>
+            </div>
         </div>
 
         <div id="touch-controls">
