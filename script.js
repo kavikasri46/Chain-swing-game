@@ -1027,6 +1027,7 @@ function drawFinishFlag() {
     const flagX = finishPlatform.x + finishPlatform.width / 2;
     const flagBottomY = finishPlatform.y;
     const poleHeight = 76;
+    const wave = Math.sin(player.animTime * 5) * 4;
 
     // Pole
     ctx.strokeStyle = '#e2e8f0';
@@ -1036,28 +1037,44 @@ function drawFinishFlag() {
     ctx.lineTo(flagX, flagBottomY - poleHeight);
     ctx.stroke();
 
-    // Flag
+    // Waving Flag
     ctx.fillStyle = '#ffd166';
     ctx.beginPath();
     ctx.moveTo(flagX, flagBottomY - poleHeight);
-    ctx.lineTo(flagX + 42, flagBottomY - poleHeight + 16);
-    ctx.lineTo(flagX, flagBottomY - poleHeight + 32);
+    ctx.quadraticCurveTo(flagX + 22, flagBottomY - poleHeight + 8 + wave, flagX + 44, flagBottomY - poleHeight + 16 - wave * 0.5);
+    ctx.quadraticCurveTo(flagX + 22, flagBottomY - poleHeight + 24 + wave, flagX, flagBottomY - poleHeight + 32);
     ctx.closePath();
     ctx.fill();
 }
 
 function drawChain(x1, y1, x2, y2) {
+    const speed = Math.hypot(player.vx, player.vy);
+    const sag = Math.max(0, 14 - speed * 0.025);
+    const midX = (x1 + x2) / 2;
+    const midY = (y1 + y2) / 2 + sag;
+
+    // Outer glow
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 3;
+    ctx.quadraticCurveTo(midX, midY, x2, y2);
     ctx.stroke();
 
+    // Core rope
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(midX, midY, x2, y2);
+    ctx.stroke();
+
+    // Animated chain links along the curve
     for (let i = 1; i < CHAIN_LINKS; i++) {
         const t = i / CHAIN_LINKS;
-        const lx = x1 + (x2 - x1) * t;
-        const ly = y1 + (y2 - y1) * t;
+        const inv = 1 - t;
+        const lx = inv * inv * x1 + 2 * inv * t * midX + t * t * x2;
+        const ly = inv * inv * y1 + 2 * inv * t * midY + t * t * y2;
         ctx.beginPath();
         ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
         ctx.fillStyle = '#f8fafc';
@@ -1175,10 +1192,15 @@ function render() {
         drawPlatform(mp, '', '#a855f7');
     }
 
-    // Moving Blockers
+    // Moving Blockers with animated hazard core
+    const pulse = 0.75 + Math.sin(player.animTime * 6) * 0.25;
     for (const b of blockers) {
         ctx.fillStyle = '#ef4444';
         ctx.fillRect(b.x, b.y, b.width, b.height);
+
+        ctx.fillStyle = `rgba(254, 202, 202, ${pulse * 0.55})`;
+        ctx.fillRect(b.x + 5, b.y + 5, Math.max(2, b.width - 10), Math.max(2, b.height - 10));
+
         ctx.strokeStyle = '#991b1b';
         ctx.lineWidth = 3;
         ctx.strokeRect(b.x, b.y, b.width, b.height);
