@@ -315,18 +315,57 @@ function spawnParticles(x, y, color, count) {
     }
 }
 
-function resolvePlatformCollision(plat) {
-    if (
-        player.x + player.radius > plat.x &&
-        player.x - player.radius < plat.x + plat.width &&
-        player.y + player.radius >= plat.y &&
-        player.y - player.radius < plat.y + plat.height &&
-        player.vy >= 0
-    ) {
-        player.y = plat.y - player.radius;
-        player.vy = 0;
-        player.vx *= 0.92;
-        return true;
+function resolveSolidRect(rect) {
+    // Find closest point on the rectangle to the circle center
+    const closestX = Math.max(rect.x, Math.min(player.x, rect.x + rect.width));
+    const closestY = Math.max(rect.y, Math.min(player.y, rect.y + rect.height));
+
+    const dx = player.x - closestX;
+    const dy = player.y - closestY;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq >= player.radius * player.radius) {
+        return false;
+    }
+
+    const dist = Math.sqrt(distSq);
+    let nx = 0;
+    let ny = 0;
+    let overlap = 0;
+
+    if (dist > 0.0001) {
+        nx = dx / dist;
+        ny = dy / dist;
+        overlap = player.radius - dist;
+    } else {
+        // Fallback if center is inside rect: push out along shallowest axis
+        const leftPen = player.x - rect.x;
+        const rightPen = rect.x + rect.width - player.x;
+        const topPen = player.y - rect.y;
+        const bottomPen = rect.y + rect.height - player.y;
+        const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+
+        if (minPen === topPen) { ny = -1; overlap = topPen + player.radius; }
+        else if (minPen === bottomPen) { ny = 1; overlap = bottomPen + player.radius; }
+        else if (minPen === leftPen) { nx = -1; overlap = leftPen + player.radius; }
+        else { nx = 1; overlap = rightPen + player.radius; }
+    }
+
+    // Push player out of solid object
+    player.x += nx * overlap;
+    player.y += ny * overlap;
+
+    // Cancel velocity into the surface
+    const velIntoSurface = player.vx * nx + player.vy * ny;
+    if (velIntoSurface < 0) {
+        player.vx -= velIntoSurface * nx;
+        player.vy -= velIntoSurface * ny;
+    }
+
+    // Apply ground/platform friction when resting on top
+    if (ny < -0.5) {
+        player.vx *= 0.9;
+        return true; // Landed on top
     }
     return false;
 }
@@ -406,23 +445,21 @@ function update(dt) {
         }
     }
 
-    // Platform Collisions
-    resolvePlatformCollision(startPlatform);
-    if (resolvePlatformCollision(finishPlatform)) {
+    // Solid Collisions: Platforms & Ground
+    const groundY = HEIGHT - GROUND_HEIGHT;
+    const leftGround = { x: 0, y: groundY, width: startPlatform.x + startPlatform.width + 40, height: GROUND_HEIGHT };
+    const rightGround = { x: finishPlatform.x - 40, y: groundY, width: WIDTH - (finishPlatform.x - 40), height: GROUND_HEIGHT };
+
+    const onStartPlat = resolveSolidRect(startPlatform);
+    const onFinishPlat = resolveSolidRect(finishPlatform);
+    const onLeftGround = resolveSolidRect(leftGround);
+    const onRightGround = resolveSolidRect(rightGround);
+
+    if (onFinishPlat) {
         score += 200;
         scoreEl.textContent = score;
         triggerEndScreen('LEVEL COMPLETE!');
         return;
-    }
-
-    // Ground Collision (only under start and finish platforms, leaving a gap in the middle)
-    const groundY = HEIGHT - GROUND_HEIGHT;
-    const overStartGround = player.x < startPlatform.x + startPlatform.width + 40;
-    const overFinishGround = player.x > finishPlatform.x - 40;
-    if ((overStartGround || overFinishGround) && player.y + player.radius >= groundY) {
-        player.y = groundY - player.radius;
-        player.vy = 0;
-        player.vx *= 0.88;
     }
 
     // Fall into the gap
@@ -444,10 +481,7 @@ function update(dt) {
         player.facing = player.vx >= 0 ? 1 : -1;
     }
 
-    const onSurface =
-        player.y + player.radius >= groundY - 1 ||
-        resolvePlatformCollision(startPlatform) ||
-        resolvePlatformCollision(finishPlatform);
+    const onSurface = onStartPlat || onFinishPlat || onLeftGround || onRightGround;
 
     if (player.attachedAnchor) {
         player.state = 'swinging';
