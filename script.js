@@ -219,7 +219,7 @@ function getLevelConfig(levelNum) {
 }
 
 // Game State
-let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+let gameState = 'START'; // 'START', 'PLAYING', 'WIN', 'GAMEOVER'
 let lastTime = 0;
 let score = 0;
 let levelStartScore = 0;
@@ -427,7 +427,7 @@ window.addEventListener('keydown', (e) => {
     }
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
     if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
-    if (e.code === 'KeyR' && gameState === 'GAMEOVER') startGame();
+    if (e.code === 'KeyR' && (gameState === 'GAMEOVER' || gameState === 'WIN')) startGame(currentLevel);
 });
 
 window.addEventListener('keyup', (e) => {
@@ -511,7 +511,7 @@ function addScore(points) {
 }
 
 function triggerEndScreen(titleText, isWin = false, message = '') {
-    gameState = 'GAMEOVER';
+    gameState = isWin ? 'WIN' : 'GAMEOVER';
     if (introBanner) introBanner.classList.add('hidden');
     if (score > bestScore) {
         bestScore = score;
