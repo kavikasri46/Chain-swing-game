@@ -12,6 +12,8 @@ const finalScoreEl = document.getElementById('finalScore');
 const levelNumEl = document.getElementById('levelNum');
 const timerHudEl = document.getElementById('timer-hud');
 const timerEl = document.getElementById('timer');
+const progressFillEl = document.getElementById('progressFill');
+const progressTextEl = document.getElementById('progressText');
 const startScreen = document.getElementById('start-screen');
 const gameOverScreen = document.getElementById('game-over-screen');
 const startBtn = document.getElementById('startBtn');
@@ -324,11 +326,12 @@ function initGame(level = currentLevel) {
     activeGrappleRange = cfg.grappleRange;
     timeLeft = cfg.timeLimit;
     if (timeLeft > 0) {
-        timerHudEl.style.display = 'block';
-        timerEl.textContent = timeLeft.toFixed(1);
+        timerEl.textContent = `${timeLeft.toFixed(1)}s`;
     } else {
-        timerHudEl.style.display = 'none';
+        timerEl.textContent = '--';
     }
+    if (progressFillEl) progressFillEl.style.width = '0%';
+    if (progressTextEl) progressTextEl.textContent = '0%';
 
     anchors = cfg.anchors.map(a => ({ ...a }));
     blockers = cfg.blockers.map(b => ({ ...b }));
@@ -827,6 +830,14 @@ function update(dt) {
         const targetCamX = Math.max(0, Math.min(player.x - WIDTH * 0.3, maxCamX));
         camera.x += (targetCamX - camera.x) * 7 * dt;
     }
+
+    // Update Player Progress Bar
+    const startX = startPlatform.x + startPlatform.width / 2;
+    const endX = finishPlatform.x + finishPlatform.width / 2;
+    const progress = Math.max(0, Math.min(1, (player.x - startX) / Math.max(1, endX - startX)));
+    const pct = Math.round(progress * 100);
+    if (progressFillEl) progressFillEl.style.width = `${pct}%`;
+    if (progressTextEl) progressTextEl.textContent = `${pct}%`;
 
     // Distance Score
     const distScore = Math.max(0, Math.floor((player.x - 150) / 20));

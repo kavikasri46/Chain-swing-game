@@ -13,10 +13,15 @@
         <canvas id="gameCanvas"></canvas>
 
         <div id="hud">
-            <div class="hud-item">Level: <span id="levelNum">1</span> / 5</div>
-            <div class="hud-item" id="timer-hud" style="display: none;">Time: <span id="timer">25.0</span>s</div>
-            <div class="hud-item">Score: <span id="score">0</span></div>
-            <div class="hud-item">Best: <span id="bestScore">0</span></div>
+            <div class="hud-pill">Level <span id="levelNum">1</span>/5</div>
+            <div class="hud-pill hud-progress-wrap">
+                <span>Progress</span>
+                <div class="progress-bar"><div id="progressFill"></div></div>
+                <span id="progressText">0%</span>
+            </div>
+            <div class="hud-pill" id="timer-hud">Time <span id="timer">--</span></div>
+            <div class="hud-pill">Score <span id="score">0</span></div>
+            <div class="hud-pill">Best <span id="bestScore">0</span></div>
         </div>
 
         <div id="start-screen" class="overlay">

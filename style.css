@@ -29,16 +29,53 @@ canvas {
 
 #hud {
     position: absolute;
-    top: 20px;
-    left: 28px;
-    right: 28px;
+    top: 16px;
+    left: 20px;
+    right: 20px;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    align-items: center;
+    gap: 10px;
     pointer-events: none;
-    font-size: 1.25rem;
+    z-index: 6;
+}
+
+.hud-pill {
+    background: rgba(13, 17, 23, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(6px);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 1rem;
     font-weight: 700;
     color: #ffffff;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hud-progress-wrap {
+    flex: 1;
+    max-width: 280px;
+    min-width: 170px;
+}
+
+.progress-bar {
+    flex: 1;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+#progressFill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8, #4ade80);
+    border-radius: 999px;
+    transition: width 0.08s linear;
 }
 
 .overlay {
