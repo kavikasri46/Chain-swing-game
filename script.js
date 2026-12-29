@@ -18,6 +18,7 @@ const startScreen = document.getElementById('start-screen');
 const gameOverScreen = document.getElementById('game-over-screen');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
+const hudRestartBtn = document.getElementById('hudRestartBtn');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
 const endMessageEl = document.getElementById('end-message');
 const introBanner = document.getElementById('level-intro-banner');
@@ -221,6 +222,7 @@ function getLevelConfig(levelNum) {
 let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
 let lastTime = 0;
 let score = 0;
+let levelStartScore = 0;
 let timeLeft = 0;
 let activeGrappleRange = GRAPPLE_RANGE;
 let bestScore = Number(localStorage.getItem('chainSwingBest')) || 0;
@@ -338,8 +340,15 @@ function initGame(level = currentLevel) {
     movingPlatforms = (cfg.movingPlatforms || []).map(p => ({ ...p }));
     coins = cfg.coins.map(c => ({ ...c }));
 
-    if (currentLevel === 1) {
+    if (currentLevel === 1 && gameState === 'START') {
         score = 0;
+        levelStartScore = 0;
+    } else if (level !== currentLevel) {
+        // Advancing to a new level: save score at the start of this level
+        levelStartScore = score;
+    } else {
+        // Restarting the current level: restore score to what it was at level start
+        score = levelStartScore;
     }
 
     scoreEl.textContent = score;
@@ -469,6 +478,9 @@ bindTouchButton(btnGrapple, handleGrappleStart, handleGrappleEnd);
 
 startBtn.addEventListener('click', () => startGame(1));
 restartBtn.addEventListener('click', () => startGame(currentLevel));
+if (hudRestartBtn) {
+    hudRestartBtn.addEventListener('click', () => startGame(currentLevel));
+}
 if (nextLevelBtn) {
     nextLevelBtn.addEventListener('click', () => startGame(currentLevel + 1));
 }

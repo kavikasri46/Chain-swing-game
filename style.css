@@ -56,6 +56,19 @@ canvas {
     gap: 8px;
 }
 
+.hud-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    margin-top: 0;
+    background: rgba(239, 68, 68, 0.75);
+    border-color: rgba(255, 255, 255, 0.35);
+    transition: background-color 0.15s, transform 0.1s;
+}
+
+.hud-btn:hover {
+    background: rgba(239, 68, 68, 0.95);
+}
+
 .hud-progress-wrap {
     flex: 1;
     max-width: 280px;
