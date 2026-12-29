@@ -69,6 +69,14 @@ canvas {
     background: rgba(239, 68, 68, 0.95);
 }
 
+.hud-pause-btn {
+    background: rgba(59, 130, 246, 0.75);
+}
+
+.hud-pause-btn:hover {
+    background: rgba(59, 130, 246, 0.95);
+}
+
 .hud-progress-wrap {
     flex: 1;
     max-width: 280px;
