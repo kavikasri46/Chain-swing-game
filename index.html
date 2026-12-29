@@ -1,17 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>2D Chain Swing Game</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
     <div id="game-container">
         <canvas id="gameCanvas"></canvas>
 
         <div id="hud">
-            <div class="hud-item">Level: <span id="levelNum">1</span></div>
+            <div class="hud-item">Level: <span id="levelNum">1</span> / 5</div>
             <div class="hud-item" id="timer-hud" style="display: none;">Time: <span id="timer">25.0</span>s</div>
             <div class="hud-item">Score: <span id="score">0</span></div>
             <div class="hud-item">Best: <span id="bestScore">0</span></div>
@@ -44,4 +46,5 @@
 
     <script src="script.js"></script>
 </body>
+
 </html>
