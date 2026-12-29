@@ -9,10 +9,14 @@ const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const bestScoreEl = document.getElementById('bestScore');
 const finalScoreEl = document.getElementById('finalScore');
+const levelNumEl = document.getElementById('levelNum');
+const timerHudEl = document.getElementById('timer-hud');
+const timerEl = document.getElementById('timer');
 const startScreen = document.getElementById('start-screen');
 const gameOverScreen = document.getElementById('game-over-screen');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
+const nextLevelBtn = document.getElementById('nextLevelBtn');
 
 // Responsive Viewport Dimensions
 let WIDTH = window.innerWidth;
@@ -53,9 +57,12 @@ const CHAIN_LINKS = 12;
 const LEVEL_LENGTH = 2600;
 
 // Game State
-let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER', 'WIN'
+let currentLevel = 1;
+let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
 let lastTime = 0;
 let score = 0;
+let timeLeft = 0;
+let activeGrappleRange = GRAPPLE_RANGE;
 let bestScore = Number(localStorage.getItem('chainSwingBest')) || 0;
 bestScoreEl.textContent = bestScore;
 
@@ -96,6 +103,7 @@ let finishPlatform = { x: LEVEL_LENGTH, y: 0, width: 240, height: 28 };
 // World Entities
 let anchors = [];
 let coins = [];
+let blockers = [];
 let particles = [];
 let clouds = [];
 
@@ -115,7 +123,9 @@ function initClouds() {
     }
 }
 
-function initGame() {
+function initGame(level = currentLevel) {
+    currentLevel = level;
+    levelNumEl.textContent = currentLevel;
     resizeCanvas();
 
     const platWidth = Math.min(200, WIDTH * 0.18);
@@ -126,38 +136,81 @@ function initGame() {
         height: 28
     };
 
-    finishPlatform = {
-        x: WIDTH - platWidth - 40,
-        y: HEIGHT - GROUND_HEIGHT - 28,
-        width: platWidth,
-        height: 28
-    };
-
     player.x = startPlatform.x + startPlatform.width / 2;
     player.y = startPlatform.y - player.radius;
     player.vx = 0;
     player.vy = 0;
     player.attachedAnchor = null;
+    player.lastAnchor = null;
     player.chainLength = 0;
     player.state = 'idle';
+    player.angle = 0;
     player.trail = [];
 
     camera.x = 0;
     camera.y = 0;
-
-    // Two linked swing points across the large gap
-    anchors = [
-        { x: WIDTH * 0.38, y: HEIGHT * 0.28, radius: 12 },
-        { x: WIDTH * 0.62, y: HEIGHT * 0.28, radius: 12 }
-    ];
-
-    coins = [
-        { x: WIDTH * 0.50, y: HEIGHT * 0.50, radius: 10, collected: false }
-    ];
     particles = [];
-    score = 0;
-    scoreEl.textContent = '0';
+    blockers = [];
 
+    if (currentLevel === 1) {
+        activeGrappleRange = GRAPPLE_RANGE;
+        timerHudEl.style.display = 'none';
+        timeLeft = 0;
+
+        finishPlatform = {
+            x: WIDTH - platWidth - 40,
+            y: HEIGHT - GROUND_HEIGHT - 28,
+            width: platWidth,
+            height: 28
+        };
+
+        // Two linked swing points across the large gap
+        anchors = [
+            { x: WIDTH * 0.38, y: HEIGHT * 0.28, radius: 12 },
+            { x: WIDTH * 0.62, y: HEIGHT * 0.28, radius: 12 }
+        ];
+
+        coins = [
+            { x: WIDTH * 0.50, y: HEIGHT * 0.50, radius: 10, collected: false }
+        ];
+        score = 0;
+    } else {
+        // Level 2: Tighter swing range, multiple linked ropes, moving blockers, and timer
+        activeGrappleRange = 275;
+        timeLeft = 25.0;
+        timerHudEl.style.display = 'block';
+        timerEl.textContent = timeLeft.toFixed(1);
+
+        const level2Width = Math.max(WIDTH * 1.65, 1750);
+        finishPlatform = {
+            x: level2Width - platWidth - 40,
+            y: HEIGHT - GROUND_HEIGHT - 28,
+            width: platWidth,
+            height: 28
+        };
+
+        anchors = [
+            { x: 380, y: HEIGHT * 0.26, radius: 11 },
+            { x: 660, y: HEIGHT * 0.22, radius: 11 },
+            { x: 960, y: HEIGHT * 0.28, radius: 11 },
+            { x: 1260, y: HEIGHT * 0.22, radius: 11 }
+        ];
+
+        // Moving blockers between swing points
+        blockers = [
+            { x: 510, y: HEIGHT * 0.38, baseY: HEIGHT * 0.38, width: 32, height: 110, speed: 2.4, amp: 85, phase: 0 },
+            { x: 810, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 32, height: 120, speed: 2.9, amp: 95, phase: Math.PI },
+            { x: 1110, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 32, height: 110, speed: 3.2, amp: 90, phase: 1.2 }
+        ];
+
+        coins = [
+            { x: 525, y: HEIGHT * 0.25, radius: 10, collected: false },
+            { x: 825, y: HEIGHT * 0.52, radius: 10, collected: false },
+            { x: 1125, y: HEIGHT * 0.26, radius: 10, collected: false }
+        ];
+    }
+
+    scoreEl.textContent = score;
     initClouds();
 }
 
@@ -167,6 +220,24 @@ function initGame() {
 
 function handleGrappleStart() {
     if (gameState !== 'PLAYING') return;
+
+    // Level 2 Countdown Timer
+    if (currentLevel === 2) {
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+            timeLeft = 0;
+            timerEl.textContent = '0.0';
+            triggerEndScreen('TIME UP!');
+            return;
+        }
+        timerEl.textContent = timeLeft.toFixed(1);
+    }
+
+    // Update Moving Blockers
+    for (const b of blockers) {
+        b.y = b.baseY + Math.sin(player.animTime * b.speed + b.phase) * b.amp;
+        resolveSolidRect(b);
+    }
     input.grapple = true;
     attachNearestAnchor();
 }
@@ -235,17 +306,20 @@ bindTouchButton(btnLeft, () => { input.left = true; }, () => { input.left = fals
 bindTouchButton(btnRight, () => { input.right = true; }, () => { input.right = false; });
 bindTouchButton(btnGrapple, handleGrappleStart, handleGrappleEnd);
 
-startBtn.addEventListener('click', startGame);
-restartBtn.addEventListener('click', startGame);
+startBtn.addEventListener('click', () => startGame(1));
+restartBtn.addEventListener('click', () => startGame(currentLevel));
+if (nextLevelBtn) {
+    nextLevelBtn.addEventListener('click', () => startGame(2));
+}
 
-function startGame() {
-    initGame();
+function startGame(level = currentLevel) {
+    initGame(level);
     gameState = 'PLAYING';
     startScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
 }
 
-function triggerEndScreen(titleText) {
+function triggerEndScreen(titleText, isWin = false) {
     gameState = 'GAMEOVER';
     if (score > bestScore) {
         bestScore = score;
@@ -254,8 +328,16 @@ function triggerEndScreen(titleText) {
     }
     const heading = gameOverScreen.querySelector('h2');
     heading.textContent = titleText;
-    heading.style.color = titleText === 'LEVEL COMPLETE!' ? '#3fb950' : '#ff6b6b';
+    heading.style.color = isWin ? '#3fb950' : '#ff6b6b';
     finalScoreEl.textContent = score;
+
+    if (nextLevelBtn) {
+        if (isWin && currentLevel === 1) {
+            nextLevelBtn.classList.remove('hidden');
+        } else {
+            nextLevelBtn.classList.add('hidden');
+        }
+    }
     gameOverScreen.classList.remove('hidden');
 }
 
@@ -272,7 +354,7 @@ function attachNearestAnchor() {
         const dy = anchor.y - player.y;
         const dist = Math.hypot(dx, dy);
 
-        if (dist < GRAPPLE_RANGE && dx > -140) {
+        if (dist < activeGrappleRange && dx > -140) {
             // Prefer anchors ahead when moving forward, and avoid immediately re-attaching to the just-released anchor
             let score = dist;
             if (anchor === player.lastAnchor && player.vx > 40) {
@@ -294,7 +376,7 @@ function attachNearestAnchor() {
         player.lastAnchor = null;
         const actualDist = Math.hypot(bestAnchor.x - player.x, bestAnchor.y - player.y);
         // Clamp rope length for stable, natural pendulum arcs
-        player.chainLength = Math.max(85, Math.min(actualDist, GRAPPLE_RANGE * 0.88));
+        player.chainLength = Math.max(85, Math.min(actualDist, activeGrappleRange * 0.88));
         spawnParticles(bestAnchor.x, bestAnchor.y, '#ffd166', 10);
     }
 }
@@ -379,6 +461,24 @@ function update(dt) {
 
     if (gameState !== 'PLAYING') return;
 
+    // Level 2 Countdown Timer
+    if (currentLevel === 2) {
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+            timeLeft = 0;
+            timerEl.textContent = '0.0';
+            triggerEndScreen('TIME UP!');
+            return;
+        }
+        timerEl.textContent = timeLeft.toFixed(1);
+    }
+
+    // Update Moving Blockers
+    for (const b of blockers) {
+        b.y = b.baseY + Math.sin(player.animTime * b.speed + b.phase) * b.amp;
+        resolveSolidRect(b);
+    }
+
     // Sub-stepped Physics for Stable Rope & Momentum
     const SUBSTEPS = 3;
     const subDt = dt / SUBSTEPS;
@@ -458,7 +558,7 @@ function update(dt) {
     if (onFinishPlat) {
         score += 200;
         scoreEl.textContent = score;
-        triggerEndScreen('LEVEL COMPLETE!');
+        triggerEndScreen(currentLevel === 1 ? 'LEVEL 1 COMPLETE!' : 'LEVEL 2 COMPLETE!', true);
         return;
     }
 
@@ -504,8 +604,14 @@ function update(dt) {
     }
     player.angle += (targetAngle - player.angle) * Math.min(1, 10 * dt);
 
-    // Smooth Camera Follow (disabled for single-screen training level)
-    camera.x = 0;
+    // Camera Follow: fixed on Level 1, smooth scrolling on Level 2
+    if (currentLevel === 1) {
+        camera.x = 0;
+    } else {
+        const maxCamX = Math.max(0, finishPlatform.x + finishPlatform.width + 40 - WIDTH);
+        const targetCamX = Math.max(0, Math.min(player.x - WIDTH * 0.3, maxCamX));
+        camera.x += (targetCamX - camera.x) * 7 * dt;
+    }
 
     // Distance Score
     const distScore = Math.max(0, Math.floor((player.x - 150) / 20));
@@ -774,23 +880,34 @@ function render() {
     drawPlatform(finishPlatform, 'FINISH', '#ffd166');
     drawFinishFlag();
 
-    // Linked bar connecting the two swing points
-    if (anchors.length === 2) {
+    // Linked bar connecting swing points
+    if (anchors.length >= 2) {
         ctx.save();
         ctx.setLineDash([8, 6]);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(anchors[0].x, anchors[0].y);
-        ctx.lineTo(anchors[1].x, anchors[1].y);
+        for (let i = 1; i < anchors.length; i++) {
+            ctx.lineTo(anchors[i].x, anchors[i].y);
+        }
         ctx.stroke();
         ctx.restore();
+    }
+
+    // Moving Blockers
+    for (const b of blockers) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(b.x, b.y, b.width, b.height);
+        ctx.strokeStyle = '#991b1b';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(b.x, b.y, b.width, b.height);
     }
 
     // Anchors
     for (const anchor of anchors) {
         const dist = Math.hypot(anchor.x - player.x, anchor.y - player.y);
-        const inRange = dist < GRAPPLE_RANGE && anchor.x - player.x > -140;
+        const inRange = dist < activeGrappleRange && anchor.x - player.x > -140;
 
         ctx.beginPath();
         ctx.arc(anchor.x, anchor.y, anchor.radius, 0, Math.PI * 2);
