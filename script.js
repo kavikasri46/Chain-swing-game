@@ -80,6 +80,7 @@ const player = {
     vy: 0,
     radius: 15,
     attachedAnchor: null,
+    lastAnchor: null,
     chainLength: 0,
     state: 'idle', // 'idle', 'falling', 'swinging'
     animTime: 0,
@@ -172,6 +173,9 @@ function handleGrappleStart() {
 
 function handleGrappleEnd() {
     input.grapple = false;
+    if (player.attachedAnchor) {
+        player.lastAnchor = player.attachedAnchor;
+    }
     player.attachedAnchor = null;
 }
 
@@ -260,25 +264,38 @@ function triggerEndScreen(titleText) {
 // ==========================================
 
 function attachNearestAnchor() {
-    let nearest = null;
-    let minDist = GRAPPLE_RANGE;
+    let bestAnchor = null;
+    let bestScore = Infinity;
 
     for (const anchor of anchors) {
         const dx = anchor.x - player.x;
         const dy = anchor.y - player.y;
         const dist = Math.hypot(dx, dy);
 
-        if (dist < minDist && dx > -140) {
-            minDist = dist;
-            nearest = anchor;
+        if (dist < GRAPPLE_RANGE && dx > -140) {
+            // Prefer anchors ahead when moving forward, and avoid immediately re-attaching to the just-released anchor
+            let score = dist;
+            if (anchor === player.lastAnchor && player.vx > 40) {
+                score += 180;
+            }
+            if (dx > 0 && player.vx >= 0) {
+                score -= 40;
+            }
+
+            if (score < bestScore) {
+                bestScore = score;
+                bestAnchor = anchor;
+            }
         }
     }
 
-    if (nearest) {
-        player.attachedAnchor = nearest;
+    if (bestAnchor) {
+        player.attachedAnchor = bestAnchor;
+        player.lastAnchor = null;
+        const actualDist = Math.hypot(bestAnchor.x - player.x, bestAnchor.y - player.y);
         // Clamp rope length for stable, natural pendulum arcs
-        player.chainLength = Math.max(85, Math.min(minDist, GRAPPLE_RANGE * 0.88));
-        spawnParticles(nearest.x, nearest.y, '#ffd166', 10);
+        player.chainLength = Math.max(85, Math.min(actualDist, GRAPPLE_RANGE * 0.88));
+        spawnParticles(bestAnchor.x, bestAnchor.y, '#ffd166', 10);
     }
 }
 
