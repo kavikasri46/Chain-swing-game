@@ -22,6 +22,7 @@
             <div class="hud-pill" id="timer-hud">Time <span id="timer">--</span></div>
             <div class="hud-pill">Score <span id="score">0</span></div>
             <div class="hud-pill">Best <span id="bestScore">0</span></div>
+            <button id="hudPauseBtn" class="hud-pill hud-btn hud-pause-btn" title="Pause (P / Esc)">&#10074;&#10074; Pause</button>
             <button id="hudRestartBtn" class="hud-pill hud-btn" title="Restart Level (R)">&#8635; Restart</button>
         </div>
 
@@ -39,6 +40,15 @@
             <div style="display: flex; gap: 12px;">
                 <button id="nextLevelBtn" class="hidden">Next Level</button>
                 <button id="restartBtn">Play Again</button>
+            </div>
+        </div>
+
+        <div id="pause-screen" class="overlay hidden">
+            <h2>PAUSED</h2>
+            <p>Game physics and timer are paused.</p>
+            <div style="display: flex; gap: 12px;">
+                <button id="resumeBtn">Resume</button>
+                <button id="pauseRestartBtn" style="background: #ef4444;">Restart</button>
             </div>
         </div>
 
