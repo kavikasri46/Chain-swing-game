@@ -136,28 +136,32 @@ function getLevelConfig(levelNum) {
         4: {
             name: 'High Wire',
             singleScreen: false,
-            grappleRange: 255,
-            timeLimit: 30.0,
-            width: Math.max(WIDTH * 2.1, 2300),
+            grappleRange: 250,
+            timeLimit: 32.0,
+            finishPlatWidth: 110, // Narrow landing platform
+            width: Math.max(WIDTH * 2.3, 2500),
             anchors: [
-                { x: 350, y: HEIGHT * 0.20, radius: 10 },
-                { x: 630, y: HEIGHT * 0.26, radius: 10 },
-                { x: 910, y: HEIGHT * 0.18, radius: 10 },
-                { x: 1200, y: HEIGHT * 0.28, radius: 10 },
-                { x: 1490, y: HEIGHT * 0.20, radius: 10 },
-                { x: 1780, y: HEIGHT * 0.24, radius: 10 }
+                { x: 340, y: HEIGHT * 0.22, baseX: 340, baseY: HEIGHT * 0.22, radius: 10, moveAmpY: 35, moveSpeed: 2.3, movePhase: 0 },
+                { x: 640, y: HEIGHT * 0.16, radius: 10 },
+                { x: 960, y: HEIGHT * 0.28, baseX: 960, baseY: HEIGHT * 0.28, radius: 10, moveAmpX: 50, moveSpeed: 2.4, movePhase: 1.1 },
+                { x: 1300, y: HEIGHT * 0.18, radius: 10 },
+                { x: 1620, y: HEIGHT * 0.26, baseX: 1620, baseY: HEIGHT * 0.26, radius: 10, moveAmpY: 45, moveSpeed: 2.6, movePhase: 2.0 },
+                { x: 1960, y: HEIGHT * 0.20, radius: 10 }
+            ],
+            movingPlatforms: [
+                { x: 1080, y: HEIGHT * 0.66, baseX: 1080, baseY: HEIGHT * 0.66, width: 95, height: 18, ampX: 65, speed: 2.1, phase: 0.4 }
             ],
             blockers: [
-                { x: 480, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 34, height: 130, speed: 3.5, amp: 105, phase: 0 },
-                { x: 760, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 34, height: 135, speed: 3.8, amp: 110, phase: 1.5 },
-                { x: 1050, y: HEIGHT * 0.30, baseY: HEIGHT * 0.30, width: 34, height: 130, speed: 3.6, amp: 105, phase: 3.0 },
-                { x: 1340, y: HEIGHT * 0.36, baseY: HEIGHT * 0.36, width: 34, height: 135, speed: 4.0, amp: 110, phase: 0.8 },
-                { x: 1630, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 34, height: 130, speed: 3.9, amp: 105, phase: 2.2 }
+                { x: 480, y: HEIGHT * 0.34, baseY: HEIGHT * 0.34, width: 32, height: 135, speed: 4.1, amp: 110, phase: 0 },
+                { x: 780, y: HEIGHT * 0.36, baseX: 780, baseY: HEIGHT * 0.36, width: 95, height: 24, speed: 3.8, ampX: 85, amp: 0, phase: 1.5 },
+                { x: 1140, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 32, height: 135, speed: 4.3, amp: 115, phase: 2.8 },
+                { x: 1460, y: HEIGHT * 0.38, baseX: 1460, baseY: HEIGHT * 0.38, width: 95, height: 24, speed: 4.0, ampX: 90, amp: 0, phase: 0.9 },
+                { x: 1790, y: HEIGHT * 0.32, baseY: HEIGHT * 0.32, width: 32, height: 140, speed: 4.5, amp: 115, phase: 2.2 }
             ],
             coins: [
                 { x: 495, y: HEIGHT * 0.18, radius: 10, collected: false },
-                { x: 1065, y: HEIGHT * 0.48, radius: 10, collected: false },
-                { x: 1645, y: HEIGHT * 0.20, radius: 10, collected: false }
+                { x: 1125, y: HEIGHT * 0.54, radius: 10, collected: false },
+                { x: 1805, y: HEIGHT * 0.18, radius: 10, collected: false }
             ]
         },
         5: {
@@ -276,10 +280,11 @@ function initGame(level = currentLevel) {
         height: 28
     };
 
+    const finishWidth = cfg.finishPlatWidth || platWidth;
     finishPlatform = {
-        x: cfg.width - platWidth - 40,
+        x: cfg.width - finishWidth - 40,
         y: HEIGHT - GROUND_HEIGHT - 28,
-        width: platWidth,
+        width: finishWidth,
         height: 28
     };
 
