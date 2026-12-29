@@ -28,11 +28,18 @@
 
         <div id="game-over-screen" class="overlay hidden">
             <h2>GAME OVER</h2>
+            <p id="end-message"></p>
             <p>Final Score: <span id="finalScore">0</span></p>
             <div style="display: flex; gap: 12px;">
                 <button id="nextLevelBtn" class="hidden">Next Level</button>
                 <button id="restartBtn">Play Again</button>
             </div>
+        </div>
+
+        <div id="level-intro-banner" class="intro-banner hidden">
+            <div class="intro-level">LEVEL <span id="intro-level-num">1</span></div>
+            <div class="intro-title" id="intro-level-title">Training Gap</div>
+            <div class="intro-desc" id="intro-level-desc">Swing across the gap using the two linked anchors.</div>
         </div>
 
         <div id="touch-controls">
