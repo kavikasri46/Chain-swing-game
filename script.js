@@ -493,6 +493,11 @@ function startGame(level = currentLevel) {
     showLevelIntro(currentLevel, getLevelConfig(currentLevel));
 }
 
+function addScore(points) {
+    score += points;
+    scoreEl.textContent = score;
+}
+
 function triggerEndScreen(titleText, isWin = false, message = '') {
     gameState = 'GAMEOVER';
     if (introBanner) introBanner.classList.add('hidden');
@@ -550,12 +555,16 @@ function attachNearestAnchor() {
     }
 
     if (bestAnchor) {
+        const isNewSwing = bestAnchor !== player.attachedAnchor;
         player.attachedAnchor = bestAnchor;
         player.lastAnchor = null;
         const actualDist = Math.hypot(bestAnchor.x - player.x, bestAnchor.y - player.y);
         // Clamp rope length for stable, natural pendulum arcs
         player.chainLength = Math.max(85, Math.min(actualDist, activeGrappleRange * 0.88));
         spawnParticles(bestAnchor.x, bestAnchor.y, '#ffd166', 10);
+        if (isNewSwing) {
+            addScore(15); // Reward successful swing
+        }
     }
 }
 
@@ -763,8 +772,8 @@ function update(dt) {
     const onRightGround = resolveSolidRect(rightGround);
 
     if (onFinishPlat) {
-        score += 200;
-        scoreEl.textContent = score;
+        const timeBonus = timeLeft > 0 ? Math.round(timeLeft * 5) : 0;
+        addScore(200 + timeBonus); // Reward level completion + time bonus
         if (!completedLevels.includes(currentLevel)) {
             completedLevels.push(currentLevel);
             localStorage.setItem('chainSwingCompleted', JSON.stringify(completedLevels));
@@ -846,14 +855,13 @@ function update(dt) {
         scoreEl.textContent = score;
     }
 
-    // Coin Collection
+    // Checkpoint / Coin Collection (+50 pts)
     for (const coin of coins) {
         if (!coin.collected) {
             const dist = Math.hypot(player.x - coin.x, player.y - coin.y);
             if (dist < player.radius + coin.radius + 4) {
                 coin.collected = true;
-                score += 25;
-                scoreEl.textContent = score;
+                addScore(50);
                 spawnParticles(coin.x, coin.y, '#ffd166', 12);
             }
         }
