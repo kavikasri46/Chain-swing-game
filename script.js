@@ -199,6 +199,37 @@ canvas.addEventListener('touchstart', (e) => {
 }, { passive: false });
 window.addEventListener('touchend', handleGrappleEnd);
 
+// On-Screen Mobile Touch Controls
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
+const btnGrapple = document.getElementById('btn-grapple');
+
+function bindTouchButton(btn, onStart, onEnd) {
+    if (!btn) return;
+    const start = (e) => {
+        e.preventDefault();
+        btn.classList.add('active');
+        onStart();
+    };
+    const end = (e) => {
+        e.preventDefault();
+        btn.classList.remove('active');
+        onEnd();
+    };
+    btn.addEventListener('touchstart', start, { passive: false });
+    btn.addEventListener('touchend', end, { passive: false });
+    btn.addEventListener('touchcancel', end, { passive: false });
+    btn.addEventListener('mousedown', start);
+    window.addEventListener('mouseup', () => {
+        btn.classList.remove('active');
+        onEnd();
+    });
+}
+
+bindTouchButton(btnLeft, () => { input.left = true; }, () => { input.left = false; });
+bindTouchButton(btnRight, () => { input.right = true; }, () => { input.right = false; });
+bindTouchButton(btnGrapple, handleGrappleStart, handleGrappleEnd);
+
 startBtn.addEventListener('click', startGame);
 restartBtn.addEventListener('click', startGame);
 
