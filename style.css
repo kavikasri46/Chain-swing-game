@@ -53,10 +53,55 @@ canvas {
     text-align: center;
     padding: 20px;
     gap: 14px;
+    opacity: 1;
+    transition: opacity 0.35s ease;
 }
 
 .overlay.hidden {
     display: none;
+    opacity: 0;
+}
+
+.intro-banner {
+    position: absolute;
+    top: 22%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(13, 17, 23, 0.82);
+    border: 2px solid rgba(56, 189, 248, 0.5);
+    border-radius: 14px;
+    padding: 18px 36px;
+    text-align: center;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    opacity: 1;
+    transition: opacity 0.45s ease, transform 0.45s ease;
+    z-index: 10;
+}
+
+.intro-banner.hidden {
+    opacity: 0;
+    transform: translate(-50%, -62%);
+}
+
+.intro-level {
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #ffd166;
+}
+
+.intro-title {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin: 4px 0;
+}
+
+.intro-desc {
+    font-size: 0.98rem;
+    color: #cbd5e1;
 }
 
 .overlay h1 {
