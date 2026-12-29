@@ -358,6 +358,8 @@ function initClouds() {
 }
 
 function initGame(level = currentLevel) {
+    const prevLevel = currentLevel;
+    const wasStart = gameState === 'START';
     currentLevel = Math.max(1, Math.min(TOTAL_LEVELS, level));
     levelNumEl.textContent = currentLevel;
     resizeCanvas();
@@ -411,10 +413,10 @@ function initGame(level = currentLevel) {
     movingPlatforms = (cfg.movingPlatforms || []).map(p => ({ ...p }));
     coins = cfg.coins.map(c => ({ ...c }));
 
-    if (currentLevel === 1 && gameState === 'START') {
+    if (wasStart || (currentLevel === 1 && prevLevel !== 1)) {
         score = 0;
         levelStartScore = 0;
-    } else if (level !== currentLevel) {
+    } else if (currentLevel !== prevLevel) {
         // Advancing to a new level: save score at the start of this level
         levelStartScore = score;
     } else {
@@ -455,9 +457,10 @@ function handleGrappleStart() {
         }
     }
 
-    // Update Moving Platforms
+    // Update Moving Platforms & carry player horizontally when standing on top
     let onMovingPlat = false;
     for (const mp of movingPlatforms) {
+        const prevX = mp.x;
         if (mp.ampX) {
             mp.x = mp.baseX + Math.sin(player.animTime * mp.speed + mp.phase) * mp.ampX;
         }
@@ -466,6 +469,7 @@ function handleGrappleStart() {
         }
         if (resolveSolidRect(mp)) {
             onMovingPlat = true;
+            player.x += mp.x - prevX;
         }
     }
 
@@ -801,9 +805,10 @@ function update(dt) {
         }
     }
 
-    // Update Moving Platforms
+    // Update Moving Platforms & carry player horizontally when standing on top
     let onMovingPlat = false;
     for (const mp of movingPlatforms) {
+        const prevX = mp.x;
         if (mp.ampX) {
             mp.x = mp.baseX + Math.sin(player.animTime * mp.speed + mp.phase) * mp.ampX;
         }
@@ -812,6 +817,7 @@ function update(dt) {
         }
         if (resolveSolidRect(mp)) {
             onMovingPlat = true;
+            player.x += mp.x - prevX;
         }
     }
 
