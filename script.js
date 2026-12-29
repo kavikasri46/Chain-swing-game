@@ -74,6 +74,9 @@ const player = {
     radius: 15,
     attachedAnchor: null,
     chainLength: 0,
+    state: 'idle', // 'idle', 'falling', 'swinging'
+    animTime: 0,
+    facing: 1,
     trail: []
 };
 
@@ -341,6 +344,25 @@ function update(dt) {
     player.trail.push({ x: player.x, y: player.y });
     if (player.trail.length > 16) player.trail.shift();
 
+    // Update Player Animation State & Facing
+    player.animTime += dt;
+    if (Math.abs(player.vx) > 10) {
+        player.facing = player.vx >= 0 ? 1 : -1;
+    }
+
+    const onSurface =
+        player.y + player.radius >= groundY - 1 ||
+        resolvePlatformCollision(startPlatform) ||
+        resolvePlatformCollision(finishPlatform);
+
+    if (player.attachedAnchor) {
+        player.state = 'swinging';
+    } else if (!onSurface) {
+        player.state = 'falling';
+    } else {
+        player.state = 'idle';
+    }
+
     // Smooth Camera Follow
     const targetCamX = Math.max(0, Math.min(player.x - WIDTH * 0.3, LEVEL_LENGTH + 320 - WIDTH));
     camera.x += (targetCamX - camera.x) * 7 * dt;
@@ -515,6 +537,86 @@ function drawChain(x1, y1, x2, y2) {
     }
 }
 
+function drawPlayer() {
+    const t = player.animTime;
+    const f = player.facing;
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // State-based body tilt and bobbing
+    let bobY = 0;
+    let tilt = 0;
+    let armAngle = 0;
+    let legSwing = 0;
+
+    if (player.state === 'idle') {
+        bobY = Math.sin(t * 4) * 2;
+        armAngle = Math.sin(t * 4) * 0.15;
+    } else if (player.state === 'falling') {
+        tilt = Math.max(-0.4, Math.min(0.4, player.vx * 0.0008));
+        armAngle = -1.2 + Math.sin(t * 16) * 0.35; // Arms raised & flailing
+        legSwing = Math.sin(t * 14) * 0.4;
+    } else if (player.state === 'swinging') {
+        // Lean in direction of swing velocity
+        tilt = Math.max(-0.6, Math.min(0.6, player.vx * 0.0012));
+        armAngle = -1.4; // Reaching up toward the chain
+        legSwing = Math.sin(t * 8) * 0.25 + (player.vx * 0.001);
+    }
+
+    ctx.translate(0, bobY);
+    ctx.rotate(tilt);
+
+    // Legs
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(-4, 6);
+    ctx.lineTo(-5 + Math.sin(legSwing) * 8, 15);
+    ctx.moveTo(4, 6);
+    ctx.lineTo(5 - Math.sin(legSwing) * 8, 15);
+    ctx.stroke();
+
+    // Torso
+    ctx.fillStyle = '#38bdf8';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-8, -6, 16, 15, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Arms
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-7, -2);
+    ctx.lineTo(-7 + Math.cos(armAngle) * -9, -2 + Math.sin(armAngle) * 10);
+    ctx.moveTo(7, -2);
+    ctx.lineTo(7 + Math.cos(armAngle) * 9, -2 + Math.sin(armAngle) * 10);
+    ctx.stroke();
+
+    // Head
+    ctx.fillStyle = '#fde68a';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -12, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Eyes (facing direction)
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(f * 3 - 1.5, -13, 1.4, 0, Math.PI * 2);
+    ctx.arc(f * 3 + 2.5, -13, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
 function render() {
     drawSky();
     drawClouds();
@@ -578,13 +680,7 @@ function render() {
     }
 
     // Player
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
+    drawPlayer();
 
     // Particles
     for (const p of particles) {
