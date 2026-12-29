@@ -1,5 +1,5 @@
 // ==========================================
-// 2D Chain Swing Game - Core Engine
+// 2D Chain Swing Game - Full-Screen Engine
 // ==========================================
 
 const canvas = document.getElementById('gameCanvas');
@@ -14,21 +14,39 @@ const gameOverScreen = document.getElementById('game-over-screen');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
 
-// Canvas Dimensions
-const WIDTH = 1000;
-const HEIGHT = 600;
-canvas.width = WIDTH;
-canvas.height = HEIGHT;
+// Responsive Viewport Dimensions
+let WIDTH = window.innerWidth;
+let HEIGHT = window.innerHeight;
+let GROUND_HEIGHT = 72;
+
+function resizeCanvas() {
+    WIDTH = window.innerWidth;
+    HEIGHT = window.innerHeight;
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    GROUND_HEIGHT = Math.max(60, Math.min(90, HEIGHT * 0.11));
+
+    // Keep platforms aligned to ground
+    if (startPlatform) {
+        startPlatform.y = HEIGHT - GROUND_HEIGHT - startPlatform.height;
+    }
+    if (finishPlatform) {
+        finishPlatform.y = HEIGHT - GROUND_HEIGHT - finishPlatform.height;
+    }
+}
+
+window.addEventListener('resize', resizeCanvas);
 
 // Game Constants
-const GRAVITY = 1200; // px/s^2
+const GRAVITY = 1200;
 const AIR_DRAG = 0.998;
 const PUMP_FORCE = 450;
-const GRAPPLE_RANGE = 320;
+const GRAPPLE_RANGE = 340;
 const CHAIN_LINKS = 12;
+const LEVEL_LENGTH = 2600;
 
 // Game State
-let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER', 'WIN'
 let lastTime = 0;
 let score = 0;
 let bestScore = Number(localStorage.getItem('chainSwingBest')) || 0;
@@ -49,31 +67,63 @@ const camera = {
 
 // Player Object
 const player = {
-    x: 150,
+    x: 140,
     y: 250,
-    vx: 250,
+    vx: 0,
     vy: 0,
-    radius: 14,
+    radius: 15,
     attachedAnchor: null,
     chainLength: 0,
     trail: []
 };
 
+// Platforms
+let startPlatform = { x: 40, y: 0, width: 220, height: 28 };
+let finishPlatform = { x: LEVEL_LENGTH, y: 0, width: 240, height: 28 };
+
 // World Entities
 let anchors = [];
 let coins = [];
 let particles = [];
-let nextSpawnX = 0;
+let clouds = [];
 
 // ==========================================
 // Initialization & World Generation
 // ==========================================
 
+function initClouds() {
+    clouds = [];
+    for (let i = 0; i < 12; i++) {
+        clouds.push({
+            x: Math.random() * (LEVEL_LENGTH + 800),
+            y: 50 + Math.random() * (HEIGHT * 0.35),
+            scale: 0.7 + Math.random() * 0.8,
+            speed: 8 + Math.random() * 14
+        });
+    }
+}
+
 function initGame() {
-    player.x = 150;
-    player.y = 250;
-    player.vx = 280;
-    player.vy = -150;
+    resizeCanvas();
+
+    startPlatform = {
+        x: 40,
+        y: HEIGHT - GROUND_HEIGHT - 28,
+        width: 220,
+        height: 28
+    };
+
+    finishPlatform = {
+        x: LEVEL_LENGTH,
+        y: HEIGHT - GROUND_HEIGHT - 28,
+        width: 240,
+        height: 28
+    };
+
+    player.x = startPlatform.x + startPlatform.width / 2;
+    player.y = startPlatform.y - player.radius;
+    player.vx = 0;
+    player.vy = 0;
     player.attachedAnchor = null;
     player.chainLength = 0;
     player.trail = [];
@@ -87,40 +137,23 @@ function initGame() {
     score = 0;
     scoreEl.textContent = '0';
 
-    // Initial starting anchors
-    anchors.push({ x: 250, y: 120, radius: 10 });
-    anchors.push({ x: 480, y: 150, radius: 10 });
-    nextSpawnX = 700;
+    // Generate anchors & coins between start and finish platforms
+    let x = 340;
+    while (x < LEVEL_LENGTH - 120) {
+        const y = 90 + Math.random() * Math.max(120, HEIGHT * 0.25);
+        anchors.push({ x, y, radius: 11 });
 
-    generateWorldAhead();
-}
-
-function generateWorldAhead() {
-    while (nextSpawnX < camera.x + WIDTH + 600) {
-        const y = 80 + Math.random() * 160;
-        anchors.push({
-            x: nextSpawnX,
-            y: y,
-            radius: 10
+        coins.push({
+            x: x + (Math.random() * 60 - 30),
+            y: y + 140 + Math.random() * 80,
+            radius: 10,
+            collected: false
         });
 
-        // Spawn a coin arc below or between anchors
-        if (Math.random() > 0.25) {
-            coins.push({
-                x: nextSpawnX + (Math.random() * 80 - 40),
-                y: y + 140 + Math.random() * 100,
-                radius: 10,
-                collected: false
-            });
-        }
-
-        nextSpawnX += 200 + Math.random() * 110;
+        x += 230 + Math.random() * 90;
     }
 
-    // Cleanup entities far behind camera
-    const cleanupX = camera.x - 300;
-    anchors = anchors.filter(a => a.x > cleanupX);
-    coins = coins.filter(c => c.x > cleanupX && !c.collected);
+    initClouds();
 }
 
 // ==========================================
@@ -173,13 +206,16 @@ function startGame() {
     gameOverScreen.classList.add('hidden');
 }
 
-function triggerGameOver() {
+function triggerEndScreen(titleText) {
     gameState = 'GAMEOVER';
     if (score > bestScore) {
         bestScore = score;
         localStorage.setItem('chainSwingBest', bestScore);
         bestScoreEl.textContent = bestScore;
     }
+    const heading = gameOverScreen.querySelector('h2');
+    heading.textContent = titleText;
+    heading.style.color = titleText === 'LEVEL COMPLETE!' ? '#3fb950' : '#ff6b6b';
     finalScoreEl.textContent = score;
     gameOverScreen.classList.remove('hidden');
 }
@@ -197,8 +233,7 @@ function attachNearestAnchor() {
         const dy = anchor.y - player.y;
         const dist = Math.hypot(dx, dy);
 
-        // Prefer anchors ahead or slightly behind
-        if (dist < minDist && dx > -120) {
+        if (dist < minDist && dx > -140) {
             minDist = dist;
             nearest = anchor;
         }
@@ -207,7 +242,7 @@ function attachNearestAnchor() {
     if (nearest) {
         player.attachedAnchor = nearest;
         player.chainLength = Math.max(60, minDist);
-        spawnParticles(nearest.x, nearest.y, '#58a6ff', 8);
+        spawnParticles(nearest.x, nearest.y, '#ffd166', 10);
     }
 }
 
@@ -227,21 +262,39 @@ function spawnParticles(x, y, color, count) {
     }
 }
 
+function resolvePlatformCollision(plat) {
+    if (
+        player.x + player.radius > plat.x &&
+        player.x - player.radius < plat.x + plat.width &&
+        player.y + player.radius >= plat.y &&
+        player.y - player.radius < plat.y + plat.height &&
+        player.vy >= 0
+    ) {
+        player.y = plat.y - player.radius;
+        player.vy = 0;
+        player.vx *= 0.92;
+        return true;
+    }
+    return false;
+}
+
 function update(dt) {
+    // Drift clouds gently even on start screen
+    for (const c of clouds) {
+        c.x -= c.speed * dt;
+        if (c.x < -200) c.x = LEVEL_LENGTH + 600;
+    }
+
     if (gameState !== 'PLAYING') return;
 
-    // Apply Gravity
+    // Gravity & Controls
     player.vy += GRAVITY * dt;
-
-    // Apply Horizontal Swing Pumping
     if (input.left) player.vx -= PUMP_FORCE * dt;
     if (input.right) player.vx += PUMP_FORCE * dt;
 
-    // Air drag
     player.vx *= AIR_DRAG;
     player.vy *= AIR_DRAG;
 
-    // Integrate Position
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
@@ -256,12 +309,9 @@ function update(dt) {
         if (dist > player.chainLength) {
             const nx = dx / dist;
             const ny = dy / dist;
-
-            // Snap player back to chain radius
             player.x = ax + nx * player.chainLength;
             player.y = ay + ny * player.chainLength;
 
-            // Remove outward radial velocity
             const radialVel = player.vx * nx + player.vy * ny;
             if (radialVel > 0) {
                 player.vx -= radialVel * nx;
@@ -270,20 +320,33 @@ function update(dt) {
         }
     }
 
-    // Update Trail
+    // Platform Collisions
+    resolvePlatformCollision(startPlatform);
+    if (resolvePlatformCollision(finishPlatform)) {
+        score += 200;
+        scoreEl.textContent = score;
+        triggerEndScreen('LEVEL COMPLETE!');
+        return;
+    }
+
+    // Ground Collision
+    const groundY = HEIGHT - GROUND_HEIGHT;
+    if (player.y + player.radius >= groundY) {
+        player.y = groundY - player.radius;
+        player.vy = 0;
+        player.vx *= 0.88;
+    }
+
+    // Trail
     player.trail.push({ x: player.x, y: player.y });
-    if (player.trail.length > 18) {
-        player.trail.shift();
-    }
+    if (player.trail.length > 16) player.trail.shift();
 
-    // Camera Follow (smooth horizontal tracking)
-    const targetCamX = player.x - WIDTH * 0.3;
-    if (targetCamX > camera.x) {
-        camera.x += (targetCamX - camera.x) * 8 * dt;
-    }
+    // Smooth Camera Follow
+    const targetCamX = Math.max(0, Math.min(player.x - WIDTH * 0.3, LEVEL_LENGTH + 320 - WIDTH));
+    camera.x += (targetCamX - camera.x) * 7 * dt;
 
-    // Score based on distance
-    const distScore = Math.floor(player.x / 25);
+    // Distance Score
+    const distScore = Math.max(0, Math.floor((player.x - 150) / 20));
     if (distScore > score) {
         score = distScore;
         scoreEl.textContent = score;
@@ -297,28 +360,18 @@ function update(dt) {
                 coin.collected = true;
                 score += 25;
                 scoreEl.textContent = score;
-                spawnParticles(coin.x, coin.y, '#f2cc60', 12);
+                spawnParticles(coin.x, coin.y, '#ffd166', 12);
             }
         }
     }
 
-    // Update Particles
+    // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.life -= dt;
-        if (p.life <= 0) {
-            particles.splice(i, 1);
-        }
-    }
-
-    // Generate upcoming world
-    generateWorldAhead();
-
-    // Check Fall Out of Bounds
-    if (player.y - player.radius > HEIGHT + 40) {
-        triggerGameOver();
+        if (p.life <= 0) particles.splice(i, 1);
     }
 }
 
@@ -326,126 +379,224 @@ function update(dt) {
 // Rendering
 // ==========================================
 
-function render() {
-    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+function drawSky() {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT - GROUND_HEIGHT);
+    skyGrad.addColorStop(0, '#1a365d');
+    skyGrad.addColorStop(0.55, '#3b82f6');
+    skyGrad.addColorStop(1, '#93c5fd');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    ctx.save();
-    ctx.translate(-camera.x, -camera.y);
-
-    // Draw subtle background grid
-    drawGrid();
-
-    // Draw Anchors & Grapple Range Indicator
-    for (const anchor of anchors) {
-        const dist = Math.hypot(anchor.x - player.x, anchor.y - player.y);
-        const inRange = dist < GRAPPLE_RANGE && anchor.x - player.x > -120;
-
-        ctx.beginPath();
-        ctx.arc(anchor.x, anchor.y, anchor.radius, 0, Math.PI * 2);
-        ctx.fillStyle = player.attachedAnchor === anchor ? '#58a6ff' : (inRange ? '#3fb950' : '#484f58');
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#e6edf3';
-        ctx.stroke();
-
-        if (inRange && !player.attachedAnchor) {
-            ctx.beginPath();
-            ctx.arc(anchor.x, anchor.y, anchor.radius + 6, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(63, 185, 80, 0.35)';
-            ctx.stroke();
-        }
-    }
-
-    // Draw Coins
-    for (const coin of coins) {
-        if (coin.collected) continue;
-        ctx.beginPath();
-        ctx.arc(coin.x, coin.y, coin.radius, 0, Math.PI * 2);
-        ctx.fillStyle = '#f2cc60';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#d29922';
-        ctx.stroke();
-    }
-
-    // Draw Chain
-    if (player.attachedAnchor) {
-        drawChain(player.attachedAnchor.x, player.attachedAnchor.y, player.x, player.y);
-    }
-
-    // Draw Player Trail
-    for (let i = 0; i < player.trail.length; i++) {
-        const t = player.trail[i];
-        const alpha = (i / player.trail.length) * 0.4;
-        ctx.beginPath();
-        ctx.arc(t.x, t.y, player.radius * (i / player.trail.length), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(88, 166, 255, ${alpha})`;
-        ctx.fill();
-    }
-
-    // Draw Player
+    // Sun with soft glow
+    const sunX = WIDTH * 0.82;
+    const sunY = HEIGHT * 0.18;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 15, sunX, sunY, 110);
+    sunGlow.addColorStop(0, 'rgba(255, 238, 173, 0.95)');
+    sunGlow.addColorStop(0.4, 'rgba(255, 214, 102, 0.35)');
+    sunGlow.addColorStop(1, 'rgba(255, 214, 102, 0)');
+    ctx.fillStyle = sunGlow;
     ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#58a6ff';
+    ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#ffffff';
+
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function drawClouds() {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    for (const c of clouds) {
+        const cx = c.x - camera.x * 0.35; // Parallax
+        const cy = c.y;
+        const s = c.scale;
+        if (cx < -180 || cx > WIDTH + 180) continue;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 22 * s, cy - 10 * s, 28 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 48 * s, cy, 22 * s, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function drawHills() {
+    const baseY = HEIGHT - GROUND_HEIGHT;
+    ctx.fillStyle = '#4a7c59';
+    ctx.beginPath();
+    ctx.moveTo(0, baseY);
+    for (let x = 0; x <= WIDTH + 100; x += 60) {
+        const worldX = x + camera.x * 0.25;
+        const hillY = baseY - 45 - Math.sin(worldX * 0.004) * 35 - Math.cos(worldX * 0.009) * 20;
+        ctx.lineTo(x, hillY);
+    }
+    ctx.lineTo(WIDTH, baseY);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function drawGround() {
+    const groundY = HEIGHT - GROUND_HEIGHT;
+
+    // Dirt layer
+    ctx.fillStyle = '#5c4033';
+    ctx.fillRect(0, groundY, WIDTH, GROUND_HEIGHT);
+
+    // Grass top strip
+    ctx.fillStyle = '#2ea043';
+    ctx.fillRect(0, groundY, WIDTH, 14);
+
+    // Grass highlight
+    ctx.fillStyle = '#3fb950';
+    ctx.fillRect(0, groundY, WIDTH, 4);
+}
+
+function drawPlatform(plat, label, accentColor) {
+    // Platform body
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+
+    // Top trim
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(plat.x, plat.y, plat.width, 6);
+
+    // Border
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
+
+    // Label
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, plat.x + plat.width / 2, plat.y + 20);
+}
+
+function drawFinishFlag() {
+    const flagX = finishPlatform.x + finishPlatform.width / 2;
+    const flagBottomY = finishPlatform.y;
+    const poleHeight = 76;
+
+    // Pole
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(flagX, flagBottomY);
+    ctx.lineTo(flagX, flagBottomY - poleHeight);
     ctx.stroke();
 
-    // Draw Particles
-    for (const p of particles) {
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    ctx.restore();
+    // Flag
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(flagX, flagBottomY - poleHeight);
+    ctx.lineTo(flagX + 42, flagBottomY - poleHeight + 16);
+    ctx.lineTo(flagX, flagBottomY - poleHeight + 32);
+    ctx.closePath();
+    ctx.fill();
 }
 
 function drawChain(x1, y1, x2, y2) {
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
-    ctx.strokeStyle = '#8b949e';
+    ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Draw chain links along the line
     for (let i = 1; i < CHAIN_LINKS; i++) {
         const t = i / CHAIN_LINKS;
         const lx = x1 + (x2 - x1) * t;
         const ly = y1 + (y2 - y1) * t;
         ctx.beginPath();
-        ctx.arc(lx, ly, 3, 0, Math.PI * 2);
-        ctx.fillStyle = '#c9d1d9';
+        ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#f8fafc';
         ctx.fill();
     }
 }
 
-function drawGrid() {
-    const gridSize = 80;
-    const startX = Math.floor(camera.x / gridSize) * gridSize;
-    const endX = camera.x + WIDTH + gridSize;
+function render() {
+    drawSky();
+    drawClouds();
+    drawHills();
+    drawGround();
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-    ctx.lineWidth = 1;
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
 
-    for (let x = startX; x < endX; x += gridSize) {
+    // Platforms
+    drawPlatform(startPlatform, 'START', '#38bdf8');
+    drawPlatform(finishPlatform, 'FINISH', '#ffd166');
+    drawFinishFlag();
+
+    // Anchors
+    for (const anchor of anchors) {
+        const dist = Math.hypot(anchor.x - player.x, anchor.y - player.y);
+        const inRange = dist < GRAPPLE_RANGE && anchor.x - player.x > -140;
+
         ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, HEIGHT);
+        ctx.arc(anchor.x, anchor.y, anchor.radius, 0, Math.PI * 2);
+        ctx.fillStyle = player.attachedAnchor === anchor ? '#ffd166' : (inRange ? '#4ade80' : '#64748b');
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        if (inRange && !player.attachedAnchor) {
+            ctx.beginPath();
+            ctx.arc(anchor.x, anchor.y, anchor.radius + 7, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(74, 222, 128, 0.5)';
+            ctx.stroke();
+        }
+    }
+
+    // Coins
+    for (const coin of coins) {
+        if (coin.collected) continue;
+        ctx.beginPath();
+        ctx.arc(coin.x, coin.y, coin.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd166';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#d97706';
         ctx.stroke();
     }
 
-    for (let y = 0; y < HEIGHT; y += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(camera.x, y);
-        ctx.lineTo(camera.x + WIDTH, y);
-        ctx.stroke();
+    // Chain
+    if (player.attachedAnchor) {
+        drawChain(player.attachedAnchor.x, player.attachedAnchor.y, player.x, player.y);
     }
+
+    // Player Trail
+    for (let i = 0; i < player.trail.length; i++) {
+        const t = player.trail[i];
+        const alpha = (i / player.trail.length) * 0.45;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, player.radius * (i / player.trail.length), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+        ctx.fill();
+    }
+
+    // Player
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // Particles
+    for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
 }
 
 // ==========================================
@@ -462,7 +613,6 @@ function gameLoop(timestamp) {
     requestAnimationFrame(gameLoop);
 }
 
-// Start loop
 initGame();
 requestAnimationFrame((ts) => {
     lastTime = ts;
