@@ -83,6 +83,7 @@ const player = {
     chainLength: 0,
     state: 'idle', // 'idle', 'falling', 'swinging'
     animTime: 0,
+    angle: 0,
     facing: 1,
     trail: []
 };
@@ -275,7 +276,8 @@ function attachNearestAnchor() {
 
     if (nearest) {
         player.attachedAnchor = nearest;
-        player.chainLength = Math.max(60, minDist);
+        // Clamp rope length for stable, natural pendulum arcs
+        player.chainLength = Math.max(85, Math.min(minDist, GRAPPLE_RANGE * 0.88));
         spawnParticles(nearest.x, nearest.y, '#ffd166', 10);
     }
 }
@@ -321,35 +323,68 @@ function update(dt) {
 
     if (gameState !== 'PLAYING') return;
 
-    // Gravity & Controls
-    player.vy += GRAVITY * dt;
-    if (input.left) player.vx -= PUMP_FORCE * dt;
-    if (input.right) player.vx += PUMP_FORCE * dt;
+    // Sub-stepped Physics for Stable Rope & Momentum
+    const SUBSTEPS = 3;
+    const subDt = dt / SUBSTEPS;
 
-    player.vx *= AIR_DRAG;
-    player.vy *= AIR_DRAG;
+    for (let s = 0; s < SUBSTEPS; s++) {
+        // Gravity
+        player.vy += GRAVITY * subDt;
 
-    player.x += player.vx * dt;
-    player.y += player.vy * dt;
-
-    // Chain Constraint
-    if (player.attachedAnchor) {
-        const ax = player.attachedAnchor.x;
-        const ay = player.attachedAnchor.y;
-        const dx = player.x - ax;
-        const dy = player.y - ay;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist > player.chainLength) {
+        if (player.attachedAnchor) {
+            const ax = player.attachedAnchor.x;
+            const ay = player.attachedAnchor.y;
+            const dx = player.x - ax;
+            const dy = player.y - ay;
+            const dist = Math.hypot(dx, dy) || 1;
             const nx = dx / dist;
             const ny = dy / dist;
-            player.x = ax + nx * player.chainLength;
-            player.y = ay + ny * player.chainLength;
 
-            const radialVel = player.vx * nx + player.vy * ny;
-            if (radialVel > 0) {
-                player.vx -= radialVel * nx;
-                player.vy -= radialVel * ny;
+            // Tangential pumping along the swing arc
+            const tx = -ny;
+            const ty = nx;
+            const pumpDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+            if (pumpDir !== 0) {
+                // Ensure pumpDir pushes in the intuitive left/right direction
+                const sign = ty >= 0 ? 1 : -1;
+                player.vx += tx * pumpDir * sign * PUMP_FORCE * 1.15 * subDt;
+                player.vy += ty * pumpDir * sign * PUMP_FORCE * 1.15 * subDt;
+            }
+        } else {
+            // Air control when not attached
+            if (input.left) player.vx -= PUMP_FORCE * 0.8 * subDt;
+            if (input.right) player.vx += PUMP_FORCE * 0.8 * subDt;
+        }
+
+        // Subtle air drag
+        const drag = Math.pow(AIR_DRAG, subDt * 60);
+        player.vx *= drag;
+        player.vy *= drag;
+
+        // Integrate position
+        player.x += player.vx * subDt;
+        player.y += player.vy * subDt;
+
+        // Enforce rope length constraint
+        if (player.attachedAnchor) {
+            const ax = player.attachedAnchor.x;
+            const ay = player.attachedAnchor.y;
+            const dx = player.x - ax;
+            const dy = player.y - ay;
+            const dist = Math.hypot(dx, dy) || 1;
+
+            if (dist > player.chainLength) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                player.x = ax + nx * player.chainLength;
+                player.y = ay + ny * player.chainLength;
+
+                // Remove outward radial velocity, preserving tangential momentum
+                const radialVel = player.vx * nx + player.vy * ny;
+                if (radialVel > 0) {
+                    player.vx -= radialVel * nx;
+                    player.vy -= radialVel * ny;
+                }
             }
         }
     }
@@ -404,6 +439,19 @@ function update(dt) {
     } else {
         player.state = 'idle';
     }
+
+    // Smooth Player Rotation
+    let targetAngle = 0;
+    if (player.state === 'swinging' && player.attachedAnchor) {
+        const dx = player.x - player.attachedAnchor.x;
+        const dy = player.y - player.attachedAnchor.y;
+        // Align body with the rope + slight momentum lean
+        targetAngle = Math.atan2(dy, dx) - Math.PI / 2;
+        targetAngle = Math.max(-0.85, Math.min(0.85, targetAngle));
+    } else if (player.state === 'falling') {
+        targetAngle = Math.max(-0.45, Math.min(0.45, player.vx * 0.0009));
+    }
+    player.angle += (targetAngle - player.angle) * Math.min(1, 10 * dt);
 
     // Smooth Camera Follow (disabled for single-screen training level)
     camera.x = 0;
@@ -592,9 +640,8 @@ function drawPlayer() {
     ctx.save();
     ctx.translate(player.x, player.y);
 
-    // State-based body tilt and bobbing
+    // State-based body bobbing and limb animation
     let bobY = 0;
-    let tilt = 0;
     let armAngle = 0;
     let legSwing = 0;
 
@@ -602,18 +649,15 @@ function drawPlayer() {
         bobY = Math.sin(t * 4) * 2;
         armAngle = Math.sin(t * 4) * 0.15;
     } else if (player.state === 'falling') {
-        tilt = Math.max(-0.4, Math.min(0.4, player.vx * 0.0008));
         armAngle = -1.2 + Math.sin(t * 16) * 0.35; // Arms raised & flailing
         legSwing = Math.sin(t * 14) * 0.4;
     } else if (player.state === 'swinging') {
-        // Lean in direction of swing velocity
-        tilt = Math.max(-0.6, Math.min(0.6, player.vx * 0.0012));
         armAngle = -1.4; // Reaching up toward the chain
         legSwing = Math.sin(t * 8) * 0.25 + (player.vx * 0.001);
     }
 
     ctx.translate(0, bobY);
-    ctx.rotate(tilt);
+    ctx.rotate(player.angle);
 
     // Legs
     ctx.strokeStyle = '#1e293b';
