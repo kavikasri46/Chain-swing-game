@@ -222,6 +222,62 @@ function getLevelConfig(levelNum) {
     return configs[levelNum] || configs[1];
 }
 
+// ==========================================
+// Built-in Web Audio API Sound Effects
+// ==========================================
+let audioCtx = null;
+
+function ensureAudio() {
+    if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
+
+function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.15) {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+}
+
+function playSwingSound() {
+    playTone(260, 520, 0.12, 'triangle', 0.16);
+}
+
+function playReleaseSound() {
+    playTone(420, 180, 0.10, 'sine', 0.12);
+}
+
+function playLandSound() {
+    playTone(150, 55, 0.11, 'sine', 0.18);
+}
+
+function playWinSound() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        setTimeout(() => playTone(freq, freq * 1.02, 0.18, 'triangle', 0.16), i * 80);
+    });
+}
+
+function playLoseSound() {
+    playTone(300, 95, 0.35, 'sawtooth', 0.14);
+}
+
 // Game State
 let gameState = 'START'; // 'START', 'PLAYING', 'WIN', 'GAMEOVER'
 let lastTime = 0;
@@ -420,6 +476,7 @@ function handleGrappleEnd() {
     input.grapple = false;
     if (player.attachedAnchor) {
         player.lastAnchor = player.attachedAnchor;
+        playReleaseSound();
     }
     player.attachedAnchor = null;
 }
@@ -541,6 +598,8 @@ function addScore(points) {
 
 function triggerEndScreen(titleText, isWin = false, message = '') {
     gameState = isWin ? 'WIN' : 'GAMEOVER';
+    if (isWin) playWinSound();
+    else playLoseSound();
     if (introBanner) introBanner.classList.add('hidden');
     if (score > bestScore) {
         bestScore = score;
@@ -605,6 +664,7 @@ function attachNearestAnchor() {
         spawnParticles(bestAnchor.x, bestAnchor.y, '#ffd166', 10);
         if (isNewSwing) {
             addScore(15); // Reward successful swing
+            playSwingSound();
         }
     }
 }
@@ -850,6 +910,10 @@ function update(dt) {
     }
 
     const onSurface = onStartPlat || onFinishPlat || onLeftGround || onRightGround || onMovingPlat;
+
+    if (onSurface && player.state === 'falling') {
+        playLandSound();
+    }
 
     if (player.attachedAnchor) {
         player.state = 'swinging';
