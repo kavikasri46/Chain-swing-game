@@ -19,6 +19,10 @@ const gameOverScreen = document.getElementById('game-over-screen');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
 const hudRestartBtn = document.getElementById('hudRestartBtn');
+const hudPauseBtn = document.getElementById('hudPauseBtn');
+const pauseScreen = document.getElementById('pause-screen');
+const resumeBtn = document.getElementById('resumeBtn');
+const pauseRestartBtn = document.getElementById('pauseRestartBtn');
 const nextLevelBtn = document.getElementById('nextLevelBtn');
 const endMessageEl = document.getElementById('end-message');
 const introBanner = document.getElementById('level-intro-banner');
@@ -428,6 +432,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
     if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
     if (e.code === 'KeyR' && (gameState === 'GAMEOVER' || gameState === 'WIN')) startGame(currentLevel);
+    if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 
 window.addEventListener('keyup', (e) => {
@@ -481,6 +486,18 @@ restartBtn.addEventListener('click', () => startGame(currentLevel));
 if (hudRestartBtn) {
     hudRestartBtn.addEventListener('click', () => startGame(currentLevel));
 }
+if (hudPauseBtn) {
+    hudPauseBtn.addEventListener('click', togglePause);
+}
+if (resumeBtn) {
+    resumeBtn.addEventListener('click', togglePause);
+}
+if (pauseRestartBtn) {
+    pauseRestartBtn.addEventListener('click', () => {
+        pauseScreen.classList.add('hidden');
+        startGame(currentLevel);
+    });
+}
 if (nextLevelBtn) {
     nextLevelBtn.addEventListener('click', () => startGame(currentLevel + 1));
 }
@@ -497,11 +514,23 @@ function showLevelIntro(levelNum, cfg) {
     }, 2400);
 }
 
+function togglePause() {
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        if (pauseScreen) pauseScreen.classList.remove('hidden');
+    } else if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        if (pauseScreen) pauseScreen.classList.add('hidden');
+        lastTime = performance.now();
+    }
+}
+
 function startGame(level = currentLevel) {
     initGame(level);
     gameState = 'PLAYING';
     startScreen.classList.add('hidden');
     gameOverScreen.classList.add('hidden');
+    if (pauseScreen) pauseScreen.classList.add('hidden');
     showLevelIntro(currentLevel, getLevelConfig(currentLevel));
 }
 
